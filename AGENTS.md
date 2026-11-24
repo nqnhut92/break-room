@@ -1,22 +1,64 @@
-# Notes for agents
+# AGENTS.md
 
-- **Tests:** `npm run test:unit` for quick pure-rule/layout feedback; focused `node test/<feature>.js` or browser `test:*` commands while editing. `npm test` runs gameplay suites in isolated processes (four at once; `TEST_JOBS=1` for serial debugging), with concurrent RAM/Redis lanes; `shared.js` waits for other Redis suites to finish so its global deploy messages and PUBLISH measurements stay isolated. The Redis half of `test/shared.js` only runs when a Redis is reachable; without one it prints `SKIP`, which is not a pass. Before finishing a change that touches `lib/`, run **`npm run test:redis`** (starts a throwaway Redis container with podman or docker, runs everything, removes it). The full run must say `All 45 checks passed` or more, with no `SKIP`. `test:redis` already includes `npm test`: run the required full validation once on the final changes, not both commands repeatedly on unchanged code. Changes to shared test helpers or the runner also need the full Redis run; docs-only changes need content/link checks, and UI-only changes need the relevant browser suites.
-- **Run the game locally:** `npm install` (once), then `PORT=3111 node server.js` and open `http://localhost:3111/?server=br-1`. The browser may keep old copies of JS for a while; reload with the cache bypassed after editing. State lives in RAM and resets on restart.
-- **To look at a far corner of the map**, change `WORLD.spawn` in `lib/world.js` temporarily and restart; put it back before committing.
-- **Layout and facing:** all furniture is laid out in `lib/world.js`. Same-height floor zones must not overlap (camera-motion z-fighting); keep the regression in `test/world.js`. Room names are layout metadata, without floating room-name signs. `rot` is where an object faces: 0 south (+y), `Math.PI / 2` east, `Math.PI` north, `-Math.PI / 2` west. Models are built facing +z, so rot 0 faces the camera.
-- **Assets:** only CC0 files go into `public/assets/` (floor textures from ambientCG and impact audio from Kenney plus CC0 destruction recordings from Freesound); keep the licence file next to them and update the credits in `README.md`. Furniture and characters are code-built, not models.
-- **Look:** code-built furniture uses `box()` (rounded edges); walls and frames use `sbox()` (sharp). Round shapes come from `ell()` (ellipsoid), `pill()` (capsule) and `cyl()`, and `bodyMat` is not flat-shaded. The ✨ button switches graphics: high (default on computers: supersampled, 2048 shadows, studio light, screen halos) and the safe mode (default on touch screens: native resolution, ground/blob shadows only, no real-time shadow pass or halos). Both render straight to the screen. There is NO post-processing: a bloom chain (EffectComposer) rendered flickering black rectangles on affected hardware, a bisect pointed at the bloom pass, and it was removed. Do not bring a composer back without testing on affected hardware while moving, with screenshots spaced over several seconds: the flicker is intermittent.
-- **Home Screen gate:** phones and tablets join only from the Home Screen app (product requirement); a browser tab shows install steps instead of the join form (`docs/MOBILE.md`, ADR 0011). Playwright is exempt through `navigator.webdriver`; `test/install-card.cjs` turns that off.
-- **Smash button:** `#smashBtn` is only shown on touch screens and pens; with a mouse and keyboard Space does the same.
+## 1. Project Overview & Stack
 
-- **Mobile orientation and zoom:** use native browser orientation; do not rotate the DOM with CSS. Canvas/HUD dimensions come from the layout viewport, not `visualViewport` (whose dimensions shrink during browser zoom). Use the visual viewport only for the chat keyboard inset. The page itself must never zoom (product requirement): keep `touch-action: manipulation` as the default, `user-scalable=no` in the viewport meta and the iOS gesture/dblclick cancellation in `viewport.js`. The portrait rotate prompt is owned by `viewport.js` from initial page load, independently of joining or connection state. See `docs/MOBILE.md` for control placement and device checks.
+- **Purpose:** Multiplayer 3D office-smashing web game where players join shared rooms (`BR-1`, `BR-2`), smash furniture, battle bosses/mini-bosses (VKL, TML, DMM, Prof. K) and moles, and compete on daily room damage boards.
+- **Stack:**
+  - **Runtime & Server:** Node.js 20+ (`server.js`), WebSocket (`ws`), Vercel Serverless Functions (`api/`).
+  - **Frontend:** Vanilla JavaScript, HTML/CSS, Three.js (`public/scene3d.js`, `public/game.js`, `public/viewport.js`), Lucide icons, PWA/Home Screen support.
+  - **State & Persistence:** In-memory store (`lib/store-memory.js`) for single-process local runs; Redis (`ioredis`, `lib/store-redis.js`) for multi-instance/Vercel pub/sub & room state; optional PostgreSQL (`pg`, `migrations/*.sql`) + Auth.js (`@auth/core`) for Google login, per-room characters, 24h chat history, and daily scoreboards.
+  - **Testing:** Node.js built-in test runner (`node --test` via `scripts/test.js`), Playwright (`test/*.cjs`) for browser/mobile/renderer checks, podman/docker scripts for Redis and Postgres suites.
+- **Docs Map:**
+  - [Documentation index](docs/README.md) — full topic & language availability table.
+  - [Architecture](docs/ARCHITECTURE.md) — stores, pub/sub, room/boss lifecycle.
+  - [Development](docs/DEVELOPMENT.md) — editing, test suites, code-built 3D rendering.
+  - [Deployment](docs/DEPLOYMENT.md) — Vercel, Redis, env vars, health checks.
+  - [Gameplay](docs/GAMEPLAY.md), [Boss](docs/BOSS.md), [Mini-bosses](docs/MINIBOSSES.md), [Moles](docs/MOLES.md) — rules and mechanics.
+  - [Mobile](docs/MOBILE.md) & [Performance](docs/PERFORMANCE.md) — viewport, touch controls, Home Screen gate, device checks.
+  - [Identity](docs/IDENTITY.md) & [Scores](docs/SCORES.md) — Auth.js, daily scoreboard, Postgres migrations, maintenance.
+  - [ADRs](docs/adr/README.md) — architecture decision records.
 
-## Documentation maintenance
+## 2. Essential Commands
 
-- Write shared project guidance: describe requirements and technical evidence without attributing preferences, machine setup or device ownership to an individual. Keep hardware/browser details when needed to reproduce measurements, and preserve copyright/licence attribution and required deployment configuration.
-- Update all documentation affected by a change in the same work: gameplay/rules → `docs/GAMEPLAY*.md` and the relevant boss/mini-boss/mole guide; hosting/env/health/reconnect → `docs/DEPLOYMENT*.md`; stores/networking/lifecycle → `docs/ARCHITECTURE*.md`; editing/testing/rendering → `docs/DEVELOPMENT*.md`; touch controls/viewport/device checks → `docs/MOBILE.md`.
-- Keep `README.md` and `README.vi.md` short entry points: overview, quick start, essential controls, test commands, documentation links and credits. Put detailed rules and implementation/operations instructions in `docs/`; update the README when its quick start, controls, links or credits change.
-- Synchronize existing English/Vietnamese pairs whenever changing their content. Do not leave either translation describing old behavior. For currently English-only guides and ADRs, update the canonical file; the documentation index records language availability.
-- Record significant new architectural decisions in `docs/adr/` using its template and index. Include context, decision, alternatives, consequences and evidence. If replacing an accepted decision, add a successor ADR with reciprocal supersession links; retain the old rationale. Routine fixes and balance changes need the applicable guides, not automatically an ADR.
-- After moving sections, update inbound links and `docs/README.md`, verify local links/anchors, and check for obsolete or conflicting facts. Code/config is the source for current defaults; do not copy stale map descriptions, object counts, provider prices or platform limits into new docs. Verify externally changing claims or link to the provider rather than presenting unverified numbers as current.
-- Before finishing, report which docs were updated and how they were checked. Documentation-only work needs link/content checks; gameplay tests are required when code changes under the rules above. `CLAUDE.md` imports this file; maintain shared instructions here rather than duplicating them.
+- **Build:** `npm run build` (`node scripts/stamp-assets.js` — stamps asset/version metadata).
+- **Run locally:** `npm start` (port `3000`) or `PORT=3111 node server.js` (`http://localhost:3111/?server=br-1`). Single-process RAM state resets on restart.
+- **Test (Single):**
+  - `npm run test:unit` — fast pure-rule/layout suites (`viewport`, `world`, `boss`, `snakes`, `duel`).
+  - `node test/<suite>.js` — run one Node test suite (e.g., `node test/world.js`).
+  - Browser / feature suites: `npm run test:renderer`, `npm run test:joystick`, `npm run test:install`, `npm run test:audio`, `npm run test:minimap`, `npm run test:office-ui`, `npm run test:account-ui`, `npm run test:settings`, `npm run test:orientation`, `npm run test:mobile-chat`, `npm run test:mobile-safe-area`, `npm run test:identity`, `npm run test:scores`.
+- **Test (Full):**
+  - `npm test` — runs gameplay suites in isolated processes (`TEST_JOBS=4` default; `TEST_JOBS=1` for serial debugging). Redis suites print `SKIP` if no Redis is reachable (`SKIP` is not a pass).
+  - `npm run test:redis` — starts a throwaway podman/docker Redis container, runs the full suite (including `npm test`), and removes the container. Must pass with `All 45 checks passed` (or more) and no `SKIP`.
+- **Lint / Format / Typecheck:** None configured in `package.json`. Run `npm run check:store` (`node scripts/check-store.js`) when changing store methods.
+
+## 3. Hard Constraints & Guardrails
+
+- **Never:**
+  - Never bring back `EffectComposer` or a post-processing bloom pass without testing on affected hardware while moving with screenshots spaced over several seconds (intermittent black-rectangle flicker; see [ADR 0003](docs/adr/0003-direct-rendering.md)).
+  - Never commit temporary `WORLD.spawn` changes in `lib/world.js`.
+  - Never overlap same-height floor zones in `lib/world.js` (causes camera-motion z-fighting; keep regression in `test/world.js`).
+  - Never add floating room-name signs (room names are layout metadata only).
+  - Never rotate the DOM with CSS for mobile orientation, derive canvas/HUD dimensions from `visualViewport` (use `visualViewport` only for the chat keyboard inset), or allow page zoom (`touch-action: manipulation`, `user-scalable=no`, iOS gesture/dblclick cancellation in `public/viewport.js`).
+  - Never put non-CC0 files into `public/assets/`, or remove license files / `README.md` credits.
+  - Never attribute preferences, machine setup, or device ownership to an individual in shared project docs.
+- **Always:**
+  - Always run `npm run test:redis` once on final changes (not both `npm test` and `npm run test:redis` repeatedly) before finishing any change to `lib/`, shared test helpers, or `scripts/test.js`. Run relevant browser suites for UI-only changes, and link/content checks for docs-only changes.
+  - Always keep the Home Screen gate active for phones and tablets (`navigator.webdriver` exempts Playwright; `test/install-card.cjs` tests with it disabled) and keep `#smashBtn` restricted to touch screens and pens.
+  - Always synchronize existing English/Vietnamese doc pairs (`*.md` and `*.vi.md`) when changing shared content, and record significant architectural decisions in `docs/adr/` using its template and index.
+- **Gotchas:**
+  - Browsers may cache JS files; reload with cache bypassed after editing `public/`.
+  - In `lib/world.js`, `rot` is where an object faces (`0` south/+y, `Math.PI / 2` east, `Math.PI` north, `-Math.PI / 2` west); models are built facing `+z`, so `rot: 0` faces the camera.
+  - The portrait rotate prompt is owned by `public/viewport.js` from initial page load, independently of joining or connection state.
+
+## 4. Code Style & Patterns
+
+- Server and `lib/` use CommonJS (`'use strict';`); `public/` uses vanilla browser scripts without a bundler.
+- All 3D furniture and characters are code-built in `public/scene3d.js` (no external model files): use `box()` for rounded furniture, `sbox()` for sharp walls/frames, and `ell()`, `pill()`, `cyl()` for round shapes; `bodyMat` is not flat-shaded.
+- Keep `lib/store-memory.js` and `lib/store-redis.js` API-compatible (`npm run check:store`).
+
+## 5. Definition of Done
+
+- Appropriate validation passes after the final edit: `npm run test:redis` (no `SKIP`) for `lib/` or test-runner changes; relevant `test:*.cjs` Playwright suites for UI changes; local link/anchor and content checks for docs-only changes.
+- All affected `docs/` guides (and their `.vi.md` counterparts if they exist), `docs/README.md`, `README.md` / `README.vi.md` (if quick start, controls, links, or credits changed), and `docs/adr/` (for significant architectural changes) are updated in the same change.
+- Report which files/docs were updated and exact commands/results observed.
+- If the Nicholas Hub MCP is available, sync the repository architecture via `arch_document` after new commits (skip if unavailable).
