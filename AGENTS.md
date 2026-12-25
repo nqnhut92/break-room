@@ -12,7 +12,7 @@
   - [Documentation index](docs/README.md) — full topic & language availability table.
   - [Architecture](docs/ARCHITECTURE.md) — stores, pub/sub, room/boss lifecycle.
   - [Development](docs/DEVELOPMENT.md) — editing, test suites, code-built 3D rendering.
-  - [Deployment](docs/DEPLOYMENT.md) — Vercel, Redis, env vars, health checks.
+  - [Deployment](docs/DEPLOYMENT.md) — Vercel, self-hosted container (`Containerfile`, CI bundle), Redis, env vars, health checks.
   - [Gameplay](docs/GAMEPLAY.md), [Boss](docs/BOSS.md), [Mini-bosses](docs/MINIBOSSES.md), [Moles](docs/MOLES.md) — rules and mechanics.
   - [Mobile](docs/MOBILE.md) & [Performance](docs/PERFORMANCE.md) — viewport, touch controls, Home Screen gate, device checks.
   - [Identity](docs/IDENTITY.md) & [Scores](docs/SCORES.md) — Auth.js, daily scoreboard, Postgres migrations, maintenance.

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Gameplay and store suites with Redis
+        run: npm run test:redis
+        env:
+          TEST_WAIT_FACTOR: "3"
+
+      # Only main produces a deployable bundle; the host builds the Containerfile inside it.
+      - name: Package release bundle
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir bundle
+          git archive HEAD Containerfile .containerignore package.json package-lock.json server.js lib migrations public scripts | tar -x -C bundle
+          printf '%s\n' "$GITHUB_SHA" > bundle/COMMIT_SHA
+          tar -czf break-room-bundle.tar.gz -C bundle .
+
+      - name: Upload release bundle
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: break-room-bundle
+          path: break-room-bundle.tar.gz
+          retention-days: 7
+          if-no-files-found: error

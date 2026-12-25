@@ -60,7 +60,7 @@ Khóa của bảng và sự kiện được tính lúc chốt khoản thưởng,
 
 ## Vận hành
 
-Không có gì tự cấu hình scheduler cho bạn. Gọi job ít nhất vài phút một lần (mỗi phút cũng được, rất rẻ khi rảnh):
+`server.js` tự chạy job này mỗi 5 phút ([tự host](DEPLOYMENT.vi.md#tự-host-bằng-container)). Trên Vercel không có gì tự cấu hình scheduler cho bạn: gọi job ít nhất vài phút một lần (mỗi phút cũng được, rất rẻ khi rảnh):
 
 ```bash
 npm run maintenance                  # chạy một lần: xả hàng đợi, xóa dữ liệu hết hạn, ghi kết quả
@@ -87,7 +87,7 @@ Monitor không gắn được header (ví dụ UptimeRobot) dùng `https://<doma
 1. Request đầu tiên của bản mới tự áp migration `002-daily-scores-chat.sql` (cùng cơ chế với tài khoản); hoặc chạy `npm run db:migrate` trên bản sao dùng-một-lần trước.
 2. **BXH ngày bắt đầu trống** khi bật; điểm Redis cũ không được nhập (và không bao giờ ghép theo tên).
 3. Ngắt instance bản cũ (thông báo build đã làm việc này): instance cũ không ghi bảng ngày hay sự kiện nên điểm của nó sẽ thiếu trên bảng.
-4. Cấu hình scheduler, rồi theo dõi `queue.len` / `syncAt` ở health check.
+4. Trên Vercel, cấu hình scheduler; rồi theo dõi `queue.len` / `syncAt` ở health check.
 5. Rollback bằng cách deploy lại bản cũ; bảng và key thừa không ảnh hưởng. Đặt `SCORE_PERSIST=0` / `CHAT_HISTORY=0` để tắt từng phần mà không đổi code.
 
 ## Chưa kiểm chứng live

@@ -24,6 +24,7 @@ Put the function in the same region as the database (for example both in Singapo
 | `RESPAWN_MS` | Optional positive fixed replacement delay in ms. Missing/zero/invalid enables adaptive 25000–60000 ms. Remove a previous `25000` setting to enable the adaptive policy |
 | `AFK_MS` | A player who does nothing (no move, smash or emoji) for this many ms is disconnected with code 4002; being hit, knocked out or respawned does not count as activity, default 180000 (3 minutes). The client does not reconnect by itself and shows a join button; the score is kept. Stops forgotten tabs from keeping a Vercel instance alive (memory is billed while an instance is alive) |
 | `MAX_CONNECTIONS` | Maximum connections per instance. Default 200 on Vercel, unlimited locally |
+| `MAX_CONN_PER_IP` | Maximum connections from one address, default 10. Raise it when many players share an office network |
 | `MAX_ROOMS` | Maximum rooms per instance. Default 40 on Vercel, unlimited locally. Almost irrelevant with the fixed server list |
 | `FIXED_ROOMS=0` | Allow any room name instead of only those in `ROOMS` (for experiments and tests) |
 | `GAME_DISABLED=1` | Kill switch: everyone gets "Game temporarily closed" and the server opens no Redis connection. Set it and redeploy |
@@ -31,8 +32,8 @@ Put the function in the same region as the database (for example both in Singapo
 | `HEALTH_KEY` | If set, `/api/health?deep=<HEALTH_KEY>` performs the deep check (below) |
 | `ROOM_TTL_S` | A room with nobody in it loses its state after this many seconds, default 1800 |
 | `PORT` | Port for local runs, default 3000 |
-| `SCORE_PERSIST=0`, `CHAT_HISTORY=0`, `SCORE_QUEUE_MAX`, `MAINTENANCE_SECRET` / `CRON_SECRET`, `DB_POOL_MAX` | Daily score persistence, chat history, queue bound and the maintenance job secret. A scheduler must call `/api/maintenance` (or `npm run maintenance`); see [Scores](SCORES.md#operations). The deep health check also reports `queue.<room>.len/dropped/syncAt` |
-| `TRUST_PROXY=1` | Only needed when running `server.js` behind a reverse proxy outside Vercel (Render, Railway, Nginx...) so connections are counted per real IP. Always on in Vercel |
+| `SCORE_PERSIST=0`, `CHAT_HISTORY=0`, `SCORE_QUEUE_MAX`, `MAINTENANCE_SECRET` / `CRON_SECRET`, `DB_POOL_MAX` | Daily score persistence, chat history, queue bound and the maintenance job secret. On Vercel a scheduler must call `/api/maintenance` (or `npm run maintenance`); `server.js` runs the job itself; see [Scores](SCORES.md#operations). The deep health check also reports `queue.<room>.len/dropped/syncAt` |
+| `TRUST_PROXY` | Only for `server.js` behind a proxy, so connections are counted per real IP: `cloudflare` behind Cloudflare, `1` behind a proxy that sets `X-Real-IP`/`X-Forwarded-For` itself (Render, Railway, Nginx...). Always on in Vercel |
 
 ## What happens when a connection is cut after 5 minutes
 
@@ -43,11 +44,9 @@ A WebSocket is closed when the function reaches `maxDuration` (configured as 300
 
 If an instance dies without cleaning up, the others remove its players after 20 seconds without a heartbeat.
 
-Web Analytics: `public/index.html` loads Vercel's cookie-free `/_vercel/insights/script.js` (skipped on localhost). Switch it on once under the project's **Analytics** tab in Vercel; nothing else is needed.
-
 ## What players see when you deploy
 
-Every Vercel build writes `lib/build-info.json` (`scripts/stamp-assets.js`): the same version it stamps into the page's module URLs, plus the build time. The page knows its own version from its `game.js?v=...` URL.
+Every build (Vercel or the container image) writes `lib/build-info.json` (`scripts/stamp-assets.js`): the same version it stamps into the page's module URLs, plus the build time. The page knows its own version from its `game.js?v=...` URL.
 
 - **Joining a newer server with an old page**: the `welcome` message carries the server's `build`. If it differs from the page's version, the player gets an "update available" dialog with a reload button.
 - **Playing while a newer deploy goes live**: the first instance of the new build publishes `{ v, t }` on the shared `__build` channel. Instances of an older build (they keep running for a while, up to `maxDuration`) hear it, send every local player an `update` message (the same dialog) and disconnect them with code **4003** after 20 seconds (`updateGraceMs`). The client does not reconnect on 4003; the button reloads the page.
@@ -66,11 +65,25 @@ The room list refreshes every 15 seconds only while the tab is visible and the j
 - Redis pub/sub does not guarantee delivery. If the Redis connection drops, a message may be lost. Clients are fully resynchronised the next time they join.
 - Vercel's firewall and rate limits apply to every upgrade request, so do not set rules too tightly.
 
-## Fallback
+## Self-hosting with a container
 
-`server.js` runs on any always-on Node host (Render, Railway, Fly.io, a VPS): `npm install && npm start`. A single process needs no Redis (state lives in RAM and is lost on restart). To run several instances set `REDIS_URL` as above. The repo has no Dockerfile.
+`server.js` runs on any always-on Node host. One process needs no Redis (state lives in RAM and is lost on restart); set `REDIS_URL` to keep rooms and sign-ins across restarts, and `DATABASE_URL` for accounts, daily scores and chat history. A self-hosted server has no 5-minute connection limit.
 
-Health checks: `GET /healthz` with `server.js`, `GET /api/health` on Vercel (only checks that the Redis variable is set). `GET /api/health?deep=<HEALTH_KEY>` really connects to Redis, writes a `br:keepalive` key with a 3-day expiry and returns `pingMs`, the score queues and `clients`: `{ connected, max }` from Redis `INFO clients` (the check's own connection included; left out when the provider restricts `INFO`). Connections count per Vercel instance, not per player: each `api/ws` instance holds up to two (commands and pub/sub, which the login code shares), and the HTTP routes open one only while a request runs. Call it while people are playing to see how close the plan's connection limit is. If the provider deletes idle databases, use this endpoint with an uptime monitor at an interval compatible with the actual plan; it also alerts you to failures.
+```bash
+podman build --build-arg COMMIT_SHA=$(git rev-parse HEAD) -t break-room .
+podman run -d --name break-room --restart unless-stopped --env-file production.env \
+  -p 127.0.0.1:46823:3000 break-room
+curl http://127.0.0.1:46823/healthz
+```
+
+- **Image** (`Containerfile`): production dependencies only, runs `npm run build` inside the image (the working tree is not touched) and starts `node server.js` as an unprivileged user on port 3000. `COMMIT_SHA` becomes the version that open pages compare, so players are told to reload after a deploy.
+- **Behind a Cloudflare Tunnel**: route the hostname to `http://break-room:3000` and set `TRUST_PROXY=cloudflare`. Do not use `TRUST_PROXY=1` there: Cloudflare forwards the visitor's own `X-Real-IP` and `X-Forwarded-For`, so anyone could dodge the per-IP cap. Never publish the port beyond localhost, or `CF-Connecting-IP` can be forged too.
+- **Players sharing an office network** share one address: raise `MAX_CONN_PER_IP` (default 10).
+- **Maintenance runs by itself** every 5 minutes when `DATABASE_URL` is set; no scheduler or uptime monitor is needed for it.
+- **`/healthz`** answers `ok`, or 503 with what is down (`redis`, `postgres`).
+- **CI** (`.github/workflows/ci.yml`) runs `npm run test:redis` on every push to `main` and uploads `break-room-bundle` (the files the image needs plus `COMMIT_SHA`) for a host that deploys tested commits.
+
+Health checks on Vercel: `GET /api/health` (only checks that the Redis variable is set). `GET /api/health?deep=<HEALTH_KEY>` really connects to Redis, writes a `br:keepalive` key with a 3-day expiry and returns `pingMs`, the score queues and `clients`: `{ connected, max }` from Redis `INFO clients` (the check's own connection included; left out when the provider restricts `INFO`). Connections count per Vercel instance, not per player: each `api/ws` instance holds up to two (commands and pub/sub, which the login code shares), and the HTTP routes open one only while a request runs. Call it while people are playing to see how close the plan's connection limit is. If the provider deletes idle databases, use this endpoint with an uptime monitor at an interval compatible with the actual plan; it also alerts you to failures.
 
 ## Choosing and testing a Redis provider
 

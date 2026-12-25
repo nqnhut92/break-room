@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.env
+.env.*
+node_modules
+api
+test
+docs
+artifacts
+look-out
+lib/build-info.json
+public/version.json

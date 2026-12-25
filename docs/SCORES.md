@@ -60,7 +60,7 @@ The key of the board and the event is computed at payout time, so a player onlin
 
 ## Operations
 
-Nothing configures a scheduler for you. Call the job at least every few minutes (every minute is fine and cheap when idle):
+`server.js` runs the job itself every 5 minutes ([self-hosting](DEPLOYMENT.md#self-hosting-with-a-container)). On Vercel nothing configures a scheduler for you: call the job at least every few minutes (every minute is fine and cheap when idle):
 
 ```bash
 npm run maintenance                  # run once: drain the queue, delete expired rows, record the result
@@ -87,7 +87,7 @@ Monitors that cannot set headers (for example UptimeRobot) can use `https://<dom
 1. The first request of a new version applies migration `002-daily-scores-chat.sql` automatically (same mechanism as accounts); or run `npm run db:migrate` against a disposable copy first.
 2. **The daily board starts empty** when enabled; Redis scores from before are not imported (and never matched by name).
 3. Disconnect old-version instances (the build notice already does this): an old instance does not write day boards or events, so its payouts would be missing from the board.
-4. Configure the scheduler, then watch `queue.len` / `syncAt` in the health check.
+4. On Vercel, configure the scheduler; then watch `queue.len` / `syncAt` in the health check.
 5. Roll back by redeploying the old version; the extra tables and keys are inert. Set `SCORE_PERSIST=0` / `CHAT_HISTORY=0` to disable parts without redeploying code.
 
 ## Not verified live

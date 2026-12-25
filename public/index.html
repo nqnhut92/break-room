@@ -30,17 +30,6 @@
   <link rel="modulepreload" href="vendor/three.module.min.js">
   <link rel="modulepreload" href="scene3d.js?v=179428406916">
   <script>
-    // Vercel Web Analytics (cookie-free page views). It only exists on Vercel, so it is skipped on localhost.
-    // Turn it on in the project's Analytics tab; until then the request is simply ignored.
-    if (!/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
-      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-      var va = document.createElement('script');
-      va.defer = true;
-      va.src = '/_vercel/insights/script.js';
-      document.head.appendChild(va);
-    }
-  </script>
-  <script>
     // Reloading while in a game puts you straight back in (see autoJoin in game.js): hide the join form from the very first
     // paint, so it never flashes. game.js removes the class once the game is joined or the join fails; this is the safety net.
     try {

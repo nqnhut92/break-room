@@ -608,6 +608,50 @@ async function main() {
     assert.ok(html.includes('id="roomList"') && !html.includes('id="roomInput"'), 'rooms are picked, not typed');
   });
 
+  await step('the per-IP cap follows MAX_CONN_PER_IP and, behind Cloudflare, only CF-Connecting-IP', async () => {
+    const app = server.createApp({ env: { TRUST_PROXY: 'cloudflare', MAX_CONN_PER_IP: '2' } });
+    const p = await app.start(0);
+    const open = (headers) => new Promise((resolve) => {
+      const ws = new WebSocket('ws://127.0.0.1:' + p + '/api/ws', { headers });
+      const timer = setTimeout(() => resolve({ ws, code: null }), 400);
+      ws.on('close', (code) => { clearTimeout(timer); resolve({ ws, code }); });
+    });
+    const visitor = (n) => ({ 'CF-Connecting-IP': '203.0.113.5', 'X-Real-IP': '10.0.0.' + n, 'X-Forwarded-For': '10.0.0.' + n + ', 203.0.113.5' });
+    const first = await open(visitor(1)), second = await open(visitor(2));
+    assert.deepStrictEqual([first.code, second.code], [null, null], 'two connections fit a cap of two');
+    assert.strictEqual((await open(visitor(3))).code, 1013, 'made-up forwarding headers do not open a third');
+    const other = await open({ 'CF-Connecting-IP': '203.0.113.6' });
+    assert.strictEqual(other.code, null, 'another visitor has their own allowance');
+    for (const c of [first, second, other]) c.ws.close();
+    await app.stop();
+  });
+
+  await step('static files revalidate with an ETag, health names what is down, upkeep runs by itself', async () => {
+    const pool = { query: async () => { if (pool.broken) throw new Error('gone'); return { rows: [] }; } };
+    const identity = { ...require('../lib/identity').createIdentity({ env: {} }), profiles: { pool, ready: async () => {} } };
+    const app = server.createApp({ identity, maintenanceEveryMs: 30 });
+    let runs = 0;
+    app.persistence.maintain = async () => { runs++; return { errors: [] }; };
+    const p = await app.start(0);
+    const get = (url, headers) => fetch('http://127.0.0.1:' + p + url, { headers });
+    const page = await get('/game.js');
+    const etag = page.headers.get('etag');
+    assert.ok(etag && (await page.text()).length > 1000);
+    const again = await get('/game.js', { 'If-None-Match': 'W/' + etag });
+    assert.strictEqual(again.status, 304);
+    assert.strictEqual((await get('/game.js', { 'If-None-Match': '"old"' })).status, 200);
+    assert.strictEqual((await get('/healthz')).status, 200);
+    pool.broken = true;
+    await sleep(2100); // the previous answer is shared for two seconds
+    const sick = await get('/healthz');
+    assert.deepStrictEqual([sick.status, await sick.text()], [503, 'down: postgres']);
+    assert.ok(runs > 5, 'maintenance ran on its interval');
+    await app.stop();
+    const stopped = runs;
+    await sleep(100);
+    assert.strictEqual(runs, stopped, 'and stops with the server');
+  });
+
   await step('connection and room caps, and the kill switch', async () => {
     const capped = server.createApp({ maxConnections: 2, maxRooms: 1 });
     const p = await capped.start(0);

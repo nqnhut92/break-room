@@ -5,19 +5,21 @@
 // Without REDIS_URL the game state lives in this process's memory.
 
 const http = require('http');
+const { createHash } = require('crypto');
 const { createIdentity } = require('./lib/identity');
 const { createPersistence } = require('./lib/persistence');
 const { maintenanceHandler } = require('./lib/maintenance-http');
 const fs = require('fs');
 const path = require('path');
 const { createRealtime, HIT_RANGE, HIT_COOLDOWN_MS, RESET_COOLDOWN_MS, MANA, manaAt } = require('./lib/realtime');
-const { createStoreFromEnv, renewAfterMsFromEnv, respawnMsFromEnv, limitsFromEnv, bossOptsFromEnv } = require('./lib/config');
+const { createStoreFromEnv, renewAfterMsFromEnv, respawnMsFromEnv, limitsFromEnv, trustProxyFromEnv, bossOptsFromEnv } = require('./lib/config');
 const { TYPES, ROOMS } = require('./lib/world');
 const { createRoomList } = require('./lib/room-list');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const WS_PATH = '/api/ws';
+const MAINTENANCE_EVERY_MS = 5 * 60 * 1000;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -30,7 +32,28 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function staticHandler(req, res, roomList) {
+// 200 only when everything this process was configured with answers. The result is shared for a moment, so polling the
+// public URL cannot turn into database load.
+function createHealthCheck(store, profiles) {
+  const within = (p) => {
+    let timer;
+    return Promise.race([p, new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 3000); })]).finally(() => clearTimeout(timer));
+  };
+  let at = 0, last = null;
+  return () => {
+    if (last && Date.now() - at < 2000) return last;
+    at = Date.now();
+    last = (async () => {
+      const down = [];
+      if (store?.sessionRedis) await within(store.sessionRedis.ping()).catch(() => down.push('redis'));
+      if (profiles) await within(profiles.pool.query('SELECT 1')).catch(() => down.push('postgres'));
+      return down;
+    })();
+    return last;
+  };
+}
+
+function staticHandler(req, res, roomList, health) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
 
@@ -50,7 +73,10 @@ function staticHandler(req, res, roomList) {
     return;
   }
   if (urlPath === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'text/plain' }).end('ok');
+    health().then((down) => {
+      res.writeHead(down.length ? 503 : 200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      res.end(down.length ? 'down: ' + down.join(', ') : 'ok');
+    });
     return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -71,27 +97,38 @@ function staticHandler(req, res, roomList) {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
+    // no-cache means "ask first": with a validator an unchanged file costs a 304, not the whole file again
+    const etag = '"' + createHash('sha1').update(data).digest('base64url') + '"';
+    const known = String(req.headers['if-none-match'] || '').split(',').some((t) => t.trim().replace(/^W\//, '') === etag);
+    res.writeHead(known ? 304 : 200, {
+      ETag: etag,
       'Content-Type': MIME[ext] || 'application/octet-stream',
       // code and markup are always revalidated (a stale module next to a fresh one breaks the game); models and images can be cached
       'Cache-Control': ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=3600',
     });
-    res.end(req.method === 'HEAD' ? undefined : data);
+    res.end(known || req.method === 'HEAD' ? undefined : data);
   });
 }
 
 // Builds one self-contained server. Tests build several on one shared store to
 // act like several Vercel instances.
-function createApp({ store = createStoreFromEnv(), env = process.env, identity: suppliedIdentity, ...overrides } = {}) {
+function createApp({ store = createStoreFromEnv(), env = process.env, identity: suppliedIdentity, maintenanceEveryMs = 0, ...overrides } = {}) {
   const roomList = createRoomList(store, ROOMS);
   const identity = suppliedIdentity || createIdentity({ env, store });
   // Daily scores and chat history live in Postgres when DATABASE_URL is set; otherwise boards are live-only.
   const persistence = store ? createPersistence({ profiles: identity.profiles, store, env }) : null;
   if (identity.hooks && persistence) identity.hooks.rename = persistence.rename;
   const maintenance = maintenanceHandler({ persistence, env });
+  // An always-on server drains the score queue and deletes expired data by itself; on Vercel a scheduler has to call
+  // /api/maintenance. Safe next to such a call: the job is idempotent and takes per-room locks.
+  const upkeep = maintenanceEveryMs > 0 && identity.profiles
+    ? setInterval(() => persistence.maintain().then((r) => r.errors.forEach((e) => console.error('[maintenance]', e)), (e) => console.error('[maintenance]', e.message)), maintenanceEveryMs)
+    : null;
+  upkeep?.unref();
+  const health = createHealthCheck(store, identity.profiles);
   const server = http.createServer((req, res) => {
     if ((req.url || '').split('?')[0] === '/api/maintenance') { maintenance(req, res).catch(() => res.writeHead(500).end()); return; }
-    identity.http(req, res).then(handled => { if (!handled) staticHandler(req, res, roomList); }).catch(() => { res.writeHead(503).end('Service unavailable'); });
+    identity.http(req, res).then(handled => { if (!handled) staticHandler(req, res, roomList, health); }).catch(() => { res.writeHead(503).end('Service unavailable'); });
   });
   const rt = createRealtime({
     store,
@@ -99,7 +136,7 @@ function createApp({ store = createStoreFromEnv(), env = process.env, identity: 
     scoreboard: persistence?.scoreboard,
     chat: persistence?.chat,
     respawnMs: respawnMsFromEnv(env),
-    trustProxy: env.TRUST_PROXY === '1',
+    trustProxy: trustProxyFromEnv(env),
     renewAfterMs: renewAfterMsFromEnv(env),
     ...limitsFromEnv(env),
     ...bossOptsFromEnv(env),
@@ -116,6 +153,7 @@ function createApp({ store = createStoreFromEnv(), env = process.env, identity: 
       return new Promise((resolve) => server.listen(port, () => resolve(server.address().port)));
     },
     async stop() {
+      clearInterval(upkeep);
       await rt.stop();
       await new Promise((resolve) => server.close(() => resolve()));
       if (store) await store.close();
@@ -126,7 +164,7 @@ function createApp({ store = createStoreFromEnv(), env = process.env, identity: 
 
 let defaultApp = null;
 const start = (port) => {
-  defaultApp = createApp();
+  defaultApp = createApp({ maintenanceEveryMs: MAINTENANCE_EVERY_MS });
   return defaultApp.start(port);
 };
 const stop = () => (defaultApp ? defaultApp.stop() : Promise.resolve());

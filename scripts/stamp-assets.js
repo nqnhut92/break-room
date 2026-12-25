@@ -6,14 +6,14 @@
 //   index.html   game.js, viewport.js, scene3d.js (modulepreload), style.css
 //   game.js      ./scene3d.js, ./roles.js
 //   scene3d.js   ./roles.js
-// Vercel runs it as the build command (see vercel.json); locally nothing needs it. Running it again replaces the
+// Vercel runs it as the build command (see vercel.json) and so does the Containerfile; locally nothing needs it. Running it again replaces the
 // previous stamp. Usage: node scripts/stamp-assets.js [directory] [version]
 
 const fs = require('fs');
 const path = require('path');
 
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', 'public'));
-const version = String(process.argv[3] || process.env.VERCEL_GIT_COMMIT_SHA || Date.now()).slice(0, 12);
+const version = String(process.argv[3] || process.env.COMMIT_SHA || process.env.VERCEL_GIT_COMMIT_SHA || Date.now()).slice(0, 12);
 
 function edit(file, fn) {
   const p = path.join(dir, file);
