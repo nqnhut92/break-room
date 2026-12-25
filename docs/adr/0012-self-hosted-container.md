@@ -36,6 +36,7 @@ The Vercel entry points (`api/`, `vercel.json`) still work and stay in the repos
 ## References
 
 - Code: `Containerfile`, `.github/workflows/ci.yml`, `server.js`, `lib/config.js`, `lib/realtime.js` (`clientIp`).
+- Host side: deploy script and settings in the private repository `local-shared-infra`.
 - Guide: [Deployment — self-hosting with a container](../DEPLOYMENT.md#self-hosting-with-a-container).
 - Related: [0001](0001-shared-state.md), [0006](0006-account-identity.md), [0008](0008-daily-scores-and-chat.md).
 - Tests: `node test/smoke.js`, `npm run test:redis`, `npm run test:account-ui`.

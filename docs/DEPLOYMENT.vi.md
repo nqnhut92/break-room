@@ -82,6 +82,7 @@ curl http://127.0.0.1:46823/healthz
 - **Maintenance tự chạy** mỗi 5 phút khi có `DATABASE_URL`; không cần scheduler hay uptime monitor cho việc này.
 - **`/healthz`** trả `ok`, hoặc 503 kèm phần đang hỏng (`redis`, `postgres`).
 - **CI** (`.github/workflows/ci.yml`) chạy `npm run test:redis` mỗi lần push lên `main` và tải lên `break-room-bundle` (các file image cần, kèm `COMMIT_SHA`) cho host chỉ deploy commit đã qua test.
+- **Host chính thức** build và chạy bundle đó bằng một script deploy dùng chung cho nhiều app. Script, cấu hình của app này (cổng, RAM, quyền container, tunnel) và cách rollback nằm trong repo private `local-shared-infra`, ở `apps/break-room/` và `docs/operations.md`; đừng chép lại vào đây.
 
 Health check trên Vercel: `GET /api/health` (chỉ kiểm tra đã có biến Redis). `GET /api/health?deep=<HEALTH_KEY>` kết nối thật tới Redis, ghi một khoá `br:keepalive` có hạn 3 ngày và trả `pingMs`, hàng đợi điểm và `clients`: `{ connected, max }` lấy từ lệnh Redis `INFO clients` (tính cả kết nối của chính lần kiểm tra; bỏ trống nếu provider chặn `INFO`). Số kết nối tính theo instance Vercel, không theo người chơi: mỗi instance `api/ws` giữ tối đa hai (lệnh và pub/sub, phần đăng nhập dùng chung), còn các route HTTP chỉ mở một kết nối trong lúc xử lý request. Gọi URL này lúc đang có người chơi để biết còn cách giới hạn kết nối của gói bao xa. Nếu provider xoá database khi không hoạt động, dùng uptime monitor gọi URL này với chu kỳ phù hợp chính sách gói; monitor cũng báo khi game lỗi.
 
