@@ -55,7 +55,8 @@ function createHealthCheck(store, profiles) {
 
 function staticHandler(req, res, roomList, health) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  // Not 'no-referrer': browsers then send "Origin: null" with the sign-in form and the origin check refuses it.
+  res.setHeader('Referrer-Policy', 'same-origin');
 
   let urlPath;
   try {

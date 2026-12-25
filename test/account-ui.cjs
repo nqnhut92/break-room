@@ -4,6 +4,33 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+// The real server's headers decide which Origin the browser puts on the sign-in form; a mock server cannot show that.
+async function realSignIn(browser) {
+  const { createApp } = require('../server');
+  const { createIdentity } = require('../lib/identity');
+  const { createMemoryStore } = require('../lib/store-memory');
+  const probe=http.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));
+  const port=probe.address().port;await new Promise(r=>probe.close(r));
+  const origin='http://127.0.0.1:'+port;
+  const env={AUTH_URL:origin,AUTH_SECRET:'x'.repeat(40),GOOGLE_CLIENT_ID:'id',GOOGLE_CLIENT_SECRET:'secret'};
+  const profiles={pool:{query:async()=>({rows:[]})},ready:async()=>{},close:async()=>{}};
+  const store=createMemoryStore();
+  const authFetch=async()=>Response.json({issuer:'https://accounts.google.com',authorization_endpoint:origin+'/healthz',token_endpoint:origin+'/none',jwks_uri:origin+'/none'});
+  const app=createApp({store,env,identity:createIdentity({env,store,profiles,authFetch}),bossEnabled:false,moleEnabled:false,log:()=>{}});
+  await app.start(port);
+  const page=await browser.newPage();
+  try {
+    await page.goto(origin);
+    await page.locator('#googleLogin').waitFor();
+    const posted=page.waitForResponse(r=>r.url()===origin+'/api/auth/signin/google');
+    await page.locator('#googleLogin').click();
+    const response=await posted;
+    assert.equal((await response.request().allHeaders()).origin,origin);
+    assert.equal(response.status(),302);
+    assert.ok((await response.headerValue('location')).startsWith(origin+'/healthz?'));
+    console.log('ok - the real server accepts its own sign-in form and redirects to the provider');
+  } finally { await page.close();await app.stop(); }
+}
 async function main() {
   let authenticated=false, saves=0, holdMutation=null;
   const characters=new Map();
@@ -59,7 +86,8 @@ async function main() {
     },picker);
   }
   try {
-    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true});
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--mute-audio']});
+    await realSignIn(browser);
     // Slow network: before game.js has run, the hidden server picker must not flash its skeleton rows.
     for(const viewport of [{width:1366,height:768},{width:844,height:390,touch:true}]){
       const page=await browser.newPage({viewport:{width:viewport.width,height:viewport.height},hasTouch:!!viewport.touch,isMobile:!!viewport.touch});
