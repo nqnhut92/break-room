@@ -52,7 +52,7 @@ async function main() {
     if(!/^\/[a-zA-Z0-9_./-]+$/.test(file)||file.includes('..'))return res.writeHead(404).end();
     try {
       let content=fs.readFileSync(path.join(__dirname,'../public',file));
-      if(file==='/index.html')content=content.toString().replace(/<script[^>]*src="game\.js"[^>]*><\/script>/,'');
+      if(file==='/index.html')content=content.toString().replace(/<script[^>]*src="game\.js[^"]*"[^>]*><\/script>/,'');
       res.writeHead(200,{'content-type':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'text/html'}).end(content);
     }catch{res.writeHead(404).end();}
   });
