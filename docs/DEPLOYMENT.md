@@ -2,6 +2,8 @@
 
 English · [Tiếng Việt](DEPLOYMENT.vi.md) · [Documentation](README.md)
 
+Production runs as a [self-hosted container](#self-hosting-with-a-container) ([ADR 0012](adr/0012-self-hosted-container.md)). Vercel remains a supported option and is described first.
+
 The Vercel deployment uses Functions with native WebSockets and Fluid Compute. Static pages in `public/` are served by Vercel; WebSocket connections go to the `api/ws.js` function at `wss://<domain>/api/ws`.
 
 Shared state requires Redis across instances. Vercel refuses joins without `REDIS_URL`/`KV_URL`; see [Architecture](ARCHITECTURE.md) and [ADR 0001](adr/0001-shared-state.md) for storage and pub/sub.

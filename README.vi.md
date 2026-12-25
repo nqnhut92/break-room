@@ -58,7 +58,7 @@ npm run test:scores   # BXH ngày + lịch sử chat, Postgres/Redis dùng-một
 - [Mục lục tài liệu](docs/README.md) — danh sách đầy đủ chủ đề và ngôn ngữ.
 - [Hướng dẫn chơi](docs/GAMEPLAY.vi.md) — controls, mana, boss, map.
 - [Boss](docs/BOSS.vi.md) · [Mini-bosses](docs/MINIBOSSES.md) · [Nội gián](docs/MOLES.vi.md) — luật VKL, TML, DMM, Prof. K và nội gián.
-- [Deploy và vận hành](docs/DEPLOYMENT.vi.md) — Vercel, Redis, env, health checks.
+- [Deploy và vận hành](docs/DEPLOYMENT.vi.md) — container tự host, Vercel, Redis, env, health checks.
 - [Kiến trúc](docs/ARCHITECTURE.vi.md) — store, pub/sub, lifecycle.
 - [Phát triển](docs/DEVELOPMENT.vi.md) — code, tests, rendering.
 - [Identity](docs/IDENTITY.vi.md) · [BXH ngày và lịch sử chat](docs/SCORES.vi.md) — đăng nhập Google, bảng ngày, lưu Postgres.

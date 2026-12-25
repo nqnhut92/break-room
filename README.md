@@ -58,7 +58,7 @@ npm run test:scores   # daily scoreboard + chat history, disposable Postgres/Red
 - [Documentation Index](docs/README.md) — full topic and language index.
 - [Gameplay](docs/GAMEPLAY.md) — controls, mana, boss, map.
 - [Boss](docs/BOSS.md) · [Mini-bosses](docs/MINIBOSSES.md) · [Moles](docs/MOLES.md) — VKL, TML, DMM, Prof. K, and mole rules.
-- [Deployment and operations](docs/DEPLOYMENT.md) — Vercel, Redis, env, health checks.
+- [Deployment and operations](docs/DEPLOYMENT.md) — self-hosted container, Vercel, Redis, env, health checks.
 - [Architecture](docs/ARCHITECTURE.md) — store, pub/sub, lifecycle.
 - [Development](docs/DEVELOPMENT.md) — code, tests, rendering.
 - [Identity](docs/IDENTITY.md) · [Scores and chat history](docs/SCORES.md) — Google login, daily board, Postgres persistence.

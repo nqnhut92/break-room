@@ -2,6 +2,8 @@
 
 [English](DEPLOYMENT.md) · Tiếng Việt · [Tài liệu](README.md)
 
+Bản chính thức chạy bằng [container tự host](#tự-host-bằng-container) ([ADR 0012](adr/0012-self-hosted-container.md)). Vercel vẫn dùng được và được mô tả trước.
+
 Bản deploy Vercel dùng Functions với WebSocket native và Fluid Compute. Trang tĩnh trong `public/` do Vercel phục vụ, còn kết nối WebSocket vào hàm `api/ws.js` tại `wss://<domain>/api/ws`.
 
 State dùng chung cần Redis khi chạy nhiều instance. Vercel không nhận người chơi nếu thiếu `REDIS_URL`/`KV_URL`; chi tiết lưu trữ và pub/sub nằm ở [Kiến trúc](ARCHITECTURE.vi.md) và [ADR 0001](adr/0001-shared-state.md).
