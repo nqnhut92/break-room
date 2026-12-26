@@ -100,6 +100,7 @@ async function network(boss){
     await check((boss?'boss':'mini')+': server corrects movement through a living body, including large requested steps',async()=>{
       for(let i=0;i<8;i++){h.send(a,{t:'move',x:x+140,y,d:1});await h.sleep(70);}
       const correction=await h.take(a,m=>m.t==='position');assert.ok(correction.x<x);
+      assert.deepEqual([correction.fx,correction.fy],[x+140,y],'the correction names the step it answers');
       const updates=a.msgs.filter(m=>m.t==='ps').flatMap(m=>m.l).filter(p=>p[0]===a.id);
       const last=updates.at(-1);assert.ok(last);const me={x:last[1],y:last[2]};
       const center=boss?[...a.msgs].reverse().find(m=>m.t==='boss')||W.BOSS_HOME:{x,y};

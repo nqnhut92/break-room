@@ -9,6 +9,7 @@ async function main() {
   try {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true });
     const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+    await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('unsupported')); }); // newer Chromium refuses to resize a full-screen page
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.route('**/scene3d.js*', r => r.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
     await page.goto(`http://127.0.0.1:${port}/?room=br-1`);

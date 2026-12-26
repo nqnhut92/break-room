@@ -92,6 +92,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     arrowdown: 'd', s: 'd',
   };
   const SPEED = 420;
+  const GLIDE_MS = 120; // positions of others come every 100 ms; a little longer, so a late one does not stop them
 
   const S = {
     mana: null, // { v, t }: value stored at time t (performance.now), same model as lib/realtime.js
@@ -137,6 +138,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     lastSentX: 0,
     lastSentY: 0,
     lastSentD: 1,
+    sentMoves: [], shiftX: 0, shiftY: 0, // see sendMove and reconcile
     lastHit: 0,
     shake: 0,
     muted: true, // sound is off until the player turns it on (the choice is remembered)
@@ -238,7 +240,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     return {
       id: o.id, type: o.type, x: o.x, y: o.y, rot: o.rot || 0, arm: !!o.arm, itDesk: !!o.itDesk, screenScale: o.screenScale || 0,
       hp: o.hp, hpMax: max, broken: o.broken,
-      shake: 0, flash: 0, pop: 0, smokeT: rand(0, 0.5),
+      shake: 0, flash: 0, pop: 0, smokeT: rand(0, 0.5), shown: [],
     };
   }
 
@@ -399,6 +401,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         S.rageMax = (m.rage && m.rage.max) || 100;
         setRage((m.rage && m.rage.v) || 0);
         S.objects = m.objects.map(makeObject);
+        S.sentMoves = [];
         S.snakes = new Map((m.snakes || []).map(s => [s.id, { ...s, tx: s.x, ty: s.y }]));
         S.minis.clear(); S.miniVersion = 0;
         receiveMinis(m.minis);
@@ -462,13 +465,14 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
           if (p) {
             p.tx = e[1];
             p.ty = e[2];
+            p.arrive = performance.now() + GLIDE_MS;
             p.d = e[3];
           }
         }
         break;
       case 'position': {
         const p = S.players.get(m.id);
-        if (p && !p.forcedMotion) { p.x = p.tx = m.x; p.y = p.ty = m.y; }
+        if (p && !p.forcedMotion && !(m.id === S.me && reconcile(p, m))) { p.x = p.tx = m.x; p.y = p.ty = m.y; }
         break;
       }
       case 'bduel':
@@ -710,17 +714,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         const o = S.objects[m.id];
         if (!o) break;
         o.hp = m.hp;
-        o.shake = 1;
-        o.flash = 1;
-        sparks(o, coarseUi ? 5 : 8);
-        const hitter = S.players.get(m.by);
-        if (scene) scene.fx.hit(o.id, hitter ? hitter.x : o.x, hitter ? hitter.y : o.y + 1);
-        if (hitter) showSkill(hitter, m.skill, o);
-        const roleWords = hitter && ROLE_BY_ID[hitter.role] ? ROLE_BY_ID[hitter.role].hit : null;
-        if (o.type !== 'server') floatText(o, 22, roleWords && Math.random() < 0.4 ? pick(roleWords) : pick(HIT_WORDS), '#ffffff', 16);
-        const v = volumeAt(o.x, o.y);
-        sfxHit(v, o.type, m.skill);
-        S.shake = Math.min(1, S.shake + 0.25 * v);
+        if (m.by !== S.me || !blowShown(o)) showBlow(o, S.players.get(m.by), m.skill);
         if (m.by !== S.me) {
           const p = S.players.get(m.by);
           if (p) {
@@ -2069,6 +2063,61 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     return Math.min(c.max, S.mana.v + (slow * c.regen + fast * c.restRegen) / 1000);
   }
 
+  // What a blow on a piece of furniture looks and sounds like. It changes nothing in the game.
+  function showBlow(o, hitter, skill) {
+    o.shake = 1;
+    o.flash = 1;
+    sparks(o, coarseUi ? 5 : 8);
+    if (scene) scene.fx.hit(o.id, hitter ? hitter.x : o.x, hitter ? hitter.y : o.y + 1);
+    if (hitter) showSkill(hitter, skill, o);
+    const roleWords = hitter && ROLE_BY_ID[hitter.role] ? ROLE_BY_ID[hitter.role].hit : null;
+    if (o.type !== 'server') floatText(o, 22, roleWords && Math.random() < 0.4 ? pick(roleWords) : pick(HIT_WORDS), '#ffffff', 16);
+    const v = volumeAt(o.x, o.y);
+    sfxHit(v, o.type, skill);
+    S.shake = Math.min(1, S.shake + 0.25 * v);
+  }
+  // Our own blows are shown at once, not a round trip later. o.shown keeps when, so the server's answer to each one only
+  // brings the health. A blow the server refused gets no answer: its entry runs out.
+  function blowShown(o) {
+    const now = performance.now();
+    while (o.shown.length && now - o.shown[0] > 5000) o.shown.shift();
+    return o.shown.shift() !== undefined;
+  }
+
+  function sendMove(me, now) {
+    const x = Math.round(me.x), y = Math.round(me.y);
+    send({ t: 'move', x, y, d: me.d });
+    S.sentMoves.push({ x, y, shiftX: S.shiftX, shiftY: S.shiftY });
+    if (S.sentMoves.length > 100) S.sentMoves.shift();
+    S.lastSend = now;
+    S.lastSentX = me.x;
+    S.lastSentY = me.y;
+    S.lastSentD = me.d;
+  }
+  const movedSinceSend = (me) => Math.abs(me.x - S.lastSentX) > 0.5 || Math.abs(me.y - S.lastSentY) > 0.5 || me.d !== S.lastSentD;
+  // Reach is judged from where the server last saw us, up to 50 ms of walking behind: say where we are before striking.
+  function sendMoveNow() {
+    const me = S.players.get(S.me);
+    if (me && movedSinceSend(me)) sendMove(me, performance.now());
+  }
+  // The server moved one of our steps (m.fx, m.fy) to (m.x, m.y). That step is a round trip old: shift where we are now
+  // by the difference, less what earlier answers already shifted, instead of going back to it. Anything large or
+  // unknown (a teleport, a duel's edge) is not a correction of a step: the caller then takes the server's place as it is.
+  function reconcile(me, m) {
+    const i = S.sentMoves.findIndex((s) => s.x === m.fx && s.y === m.fy);
+    if (i < 0) return false;
+    const sent = S.sentMoves[i];
+    S.sentMoves.splice(0, i + 1);
+    const dx = m.x - m.fx - (S.shiftX - sent.shiftX), dy = m.y - m.fy - (S.shiftY - sent.shiftY);
+    if (Math.hypot(dx, dy) > 60) return false;
+    const to = resolve(me.x + dx, me.y + dy);
+    S.shiftX += to.x - me.x;
+    S.shiftY += to.y - me.y;
+    me.x = me.tx = to.x;
+    me.y = me.ty = to.y;
+    return true;
+  }
+
   function tryHit(o) {
     const me = S.players.get(S.me);
     if (!me || !o || o.broken || me.dead) return false;
@@ -2084,11 +2133,13 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     }
     if (Math.hypot(o.x - me.x, o.y - me.y) > targetRange(o, o.boss ? 10 : 5)) return false;
     S.lastHit = now;
+    sendMoveNow();
     send({ t: o.mini ? 'miniHit' : o.snake ? 'snakeHit' : o.player ? 'phit' : o.boss ? 'bhit' : 'hit', id: o.id, skill: S.skill });
     me.skill = S.skill;
     me.heading = Math.atan2(o.x - me.x, o.y - me.y);
     me.swing = 1;
     me.d = o.x >= me.x ? 1 : -1;
+    if (o.type) { showBlow(o, me, S.skill); o.shown.push(now); }
     return true;
   }
 
@@ -2160,7 +2211,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     } else if (k === 'i' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       $('resetBtn').click(); // call IT (replace everything with new stuff): the same as the button, with the same cooldown
     } else if (k === 'r' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (!$('ultBtn').hidden) send({ t: 'ult', skill: S.skill });
+      if (!$('ultBtn').hidden) sendUlt();
     } else if (k === 'm' && !e.repeat) {
       mmToggle();
     } else if (/^(Digit|Numpad)0$/.test(e.code) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -2374,7 +2425,8 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
   $('skillBtn').addEventListener('click', () => setSkill(skillIndex() + 1));
 
   $('resetBtn').addEventListener('click', () => send({ t: 'reset' }));
-  $('ultBtn').addEventListener('click', () => send({ t: 'ult', skill: S.skill }));
+  const sendUlt = () => { sendMoveNow(); send({ t: 'ult', skill: S.skill }); };
+  $('ultBtn').addEventListener('click', sendUlt);
 
   const emoteBox = $('emotes');
   EMOTES.forEach((em, i) => {
@@ -2755,7 +2807,9 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         p.moving = false;
         if (t >= 1) { p.forcedMotion = null; p.fxLift = 0; p.x = p.tx = f.x; p.y = p.ty = f.y; }
       } else if (p.id !== S.me) {
-        const k = Math.min(1, dt * 12);
+        // an even pace that arrives in time for the next position (a fixed share of the way per frame surged ten times a second)
+        const left = ((p.arrive || 0) - performance.now()) / 1000 + dt;
+        const k = left > dt ? dt / left : 1;
         const ox = p.x;
         const oy = p.y;
         p.x += (p.tx - p.x) * k;
@@ -2870,16 +2924,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     }
 
     const now = performance.now();
-    if (
-      now - S.lastSend >= 50 &&
-      (Math.abs(me.x - S.lastSentX) > 0.5 || Math.abs(me.y - S.lastSentY) > 0.5 || me.d !== S.lastSentD)
-    ) {
-      send({ t: 'move', x: Math.round(me.x), y: Math.round(me.y), d: me.d });
-      S.lastSend = now;
-      S.lastSentX = me.x;
-      S.lastSentY = me.y;
-      S.lastSentD = me.d;
-    }
+    if (now - S.lastSend >= 50 && movedSinceSend(me)) sendMove(me, now);
   }
 
   // --------------------------------------------------------------- render ----

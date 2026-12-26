@@ -107,6 +107,12 @@ Player rig geometry is allocated per rig; `ownedMaterials` lists the private gro
 
 See [the investigation and hardware acceptance plan](PERFORMANCE.md), [ADR 0005](adr/0005-safe-mode-shadows.md). Original diagnostic probes/captures remain local; the WebGL regression test is distributed in `test/renderer.cjs`.
 
+### Impacts and responsiveness
+
+`npm run test:impact` plays with real keys and touches, on desktop and phone layouts and with two players on a delayed line. It fails when a floating text is away from its target in any visible frame, when our own blow waits for the server or shows twice, when a blow struck while walking is refused for distance, when a late position correction pulls the player back, when another player's even walk surges, or when a first break or a new view compiles a shader. `IMPACT_ROOT=/path/to/another/checkout` runs it against another version.
+
+A floating text is placed with the CSS `translate` property and pops with `scale`. Do not place an element with `transform: translate(...)` and animate `scale` on it: `scale` is applied outside `transform`, so it also scales the distance from the corner of the screen.
+
 ### Safari and real devices
 
 WebKit-only rendering differences (for example canvas gradient dithering that showed as coloured specks on iPad and iPhone) do not appear in Chromium. Two scripts open the real game, join, take screenshots spaced over time and print draw counts, with no change to the shipped page:

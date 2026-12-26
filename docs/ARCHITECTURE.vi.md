@@ -91,6 +91,8 @@ Dọn nén (compaction): khi dọn dẹp, mỗi phòng còn chạy một lượt
 
 Server là nơi quyết định mọi thứ quan trọng: client chỉ gửi vị trí và yêu cầu đập, server kiểm tra khoảng cách, chống dịch chuyển tức thời, giới hạn tốc độ đập và số tin nhắn mỗi giây. Tên người chơi được làm sạch ở server và chỉ hiển thị bằng `textContent` hoặc canvas ở client. Token của người chơi chỉ để nhận lại chỗ cũ sau khi reconnect, nó không phải thông tin xác thực account. Quyền account lấy từ phiên đã xác minh; id realtime công khai của người chơi vẫn là số nguyên không liên quan tới phiên đó.
 
+Client không chờ server mới hiện hành động của người chơi. Nó cho đi ngay và hiện ngay cú đập của chính mình lên đồ đạc; sau đó `hit` từ server chỉ mang máu của món đồ, còn người chơi khác thấy cú đập từ message này. Sát thương, việc vỡ đồ, mana và điểm chỉ đến từ server, nên cú đập bị từ chối chỉ là một cú gõ không có tác dụng. Client gửi vị trí ngay trước mỗi đòn đánh, vì tầm đánh được tính từ vị trí cuối cùng server nhận được. Message `position` sửa một bước đi sẽ nêu bước đó (`fx`, `fy`) và client dịch theo phần chênh lệch; message không có hai field này (duel, tách thân) được áp dụng nguyên trạng. Người chơi khác lướt đều tới vị trí nhận được gần nhất, trong khoảng thời gian dài hơn một chút so với một lần cập nhật 100 ms (`GLIDE_MS`).
+
 ## Quyết định kiến trúc
 
 Xem [ADR](adr/README.md) để biết vì sao chọn store dùng chung, runner có lease, render trực tiếp và map va chạm tĩnh. [Phát triển](DEVELOPMENT.vi.md) hướng dẫn sửa và kiểm tra code.

@@ -15,6 +15,7 @@
     "test:mobile-safe-area": "node test/mobile-safe-area.cjs",
     "test:office-ui": "node test/office-ui.cjs",
     "test:renderer": "node test/renderer.cjs",
+    "test:impact": "node test/impact.cjs",
     "test:orientation": "node test/orientation.cjs",
     "test:joystick": "node test/joystick.cjs",
     "test:settings": "node test/settings.cjs",

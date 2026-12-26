@@ -89,6 +89,8 @@ Measure room-state memory using Redis diagnostics and the provider dashboard. Ba
 
 The server decides everything important: the client only sends its position and smash requests, and the server checks distance, prevents teleporting, and limits smash rate and messages per second. Player names are sanitised on the server and displayed only through `textContent` or canvas on the client. A player's token only lets them reclaim their place after a reconnect; it is not an account authentication credential. Account ownership comes from the verified session; a player's public realtime id remains an integer unrelated to that session.
 
+The client does not wait for the server to show what the player does. It walks at once and shows its own blow on furniture at once; the server's `hit` then only brings the health, and other players see the blow from that message. Damage, breaking, mana and scores come only from the server, so a refused blow is a knock without effect. The client sends its position just before every attack, because reach is judged from the last position received. A `position` that corrects a step names that step (`fx`, `fy`), and the client shifts by the difference; one without it (a duel, a separation of bodies) is taken as it is. Other players glide at an even pace towards their last received position, over slightly more than one 100 ms update (`GLIDE_MS`).
+
 ## Architecture decisions
 
 See [ADRs](adr/README.md) for the rationale behind shared storage, leased runners, direct rendering and static collision geometry. [Development](DEVELOPMENT.md) covers editing and verification.

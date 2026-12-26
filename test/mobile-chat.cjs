@@ -13,6 +13,7 @@ async function main() {
     const page=await browser.newPage({viewport:{width:956,height:440},isMobile:true,hasTouch:true});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>{
+      Element.prototype.requestFullscreen = () => Promise.reject(new Error('unsupported')); // newer Chromium refuses to resize a full-screen page
       localStorage.setItem('br-gfx2','low');
       const Original=WebSocket;
       window.WebSocket=class extends Original{constructor(...args){super(...args);window.chatTestSocket=this;}};

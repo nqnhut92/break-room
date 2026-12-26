@@ -192,12 +192,14 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
 
   const bodyMat = makeBodyMaterial();
   const screenMat = makeScreenMaterial(makeScreenAtlas());
-  const glassMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); // vertex alpha = opacity
+  // Flat two-sided see-through things say forceSinglePass: three.js otherwise draws them twice, back then front, with a
+  // shader each, and re-checks the material both times on every frame.
+  const glassMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }); // vertex alpha = opacity
   const pickMat = new THREE.MeshBasicMaterial({ visible: false });
   // floor marks under wrecks: lit like the floor, drawn over it without writing depth
   const markTex = makePixelTexture(512, 128, paintMarks(512, 128));
   const markMat = new THREE.MeshLambertMaterial({
-    map: markTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, // mirrored marks show their back
+    map: markTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, // mirrored marks show their back
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   });
   const markGeos = {};
@@ -1336,7 +1338,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
   }
   // Reused spell rings and ropes keep the mobile renderer bounded, without extra lights.
   const spellRings = Array.from({ length: 16 }, () => {
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), new THREE.MeshBasicMaterial({ color: 0x79ed9b, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), new THREE.MeshBasicMaterial({ color: 0x79ed9b, transparent: true, opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.visible = false; scene.add(mesh);
     return { mesh, life: 0 };
   });
@@ -1395,7 +1397,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
     gateParts.push({mesh,z,width});duelGate.add(mesh);
   }
   duelGate.visible=false;scene.add(duelGate);
-  const duelFloor=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xff493c,transparent:true,opacity:.065,depthWrite:false,side:THREE.DoubleSide}));
+  const duelFloor=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xff493c,transparent:true,opacity:.065,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
   duelFloor.rotation.x=-Math.PI/2;duelFloor.visible=false;scene.add(duelFloor);
   const duelBorder=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(-.5,0,-.5),new THREE.Vector3(.5,0,-.5),new THREE.Vector3(.5,0,.5),new THREE.Vector3(-.5,0,.5),
@@ -1403,7 +1405,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
   duelBorder.visible=false;scene.add(duelBorder);
   const duelGateLabel=document.createElement('div');duelGateLabel.className='duel-gate-label';
   duelGateLabel.hidden=true;duelGateLabel.setAttribute('aria-hidden','true');labelsEl.appendChild(duelGateLabel);
-  const duelMark = new THREE.Mesh(new THREE.RingGeometry(27, 32, 40), new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  const duelMark = new THREE.Mesh(new THREE.RingGeometry(27, 32, 40), new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
   duelMark.rotation.x = -Math.PI / 2; duelMark.visible = false; scene.add(duelMark);
   function updateSpells(dt, S) {
     for (const ring of spellRings) {
@@ -1659,6 +1661,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
     el.textContent = text;
     el.style.color = color;
     el.style.fontSize = (coarse ? Math.max(13, size * 0.9) : size) + 'px';
+    el.style.display = 'none'; // shown by the next drawn frame, which places it; a phone skips some frames
     labelsEl.appendChild(el);
     texts.push({ el, x, y, z, life: 1.1, max: 1.1 });
     while (texts.length > maxTexts) texts.shift().el.remove();
@@ -1672,12 +1675,22 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
   warmPuff.frustumCulled = false;
   warmPuff.material = puffs[0].material.clone(); // opacity stays zero, so the warmup never paints a puff
   effectPrograms.add(debrisMesh.clone(), sparks.clone(), warmPuff);
+  // The see-through copy of a tall thing in front of us belongs to no object until then: show it on a triangle without area.
+  const nothing = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 4]]) nothing.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+  for (const material of [veilBody, veilGlow]) {
+    const mesh = new THREE.Mesh(nothing, material);
+    mesh.frustumCulled = false;
+    effectPrograms.add(mesh);
+  }
   effectPrograms.visible = false;
   let warmedQuality = null;
   function warmEffects() {
-    if (warmedQuality === quality) return;
+    if (!batchesBuilt || warmedQuality === quality) return;
     warmedQuality = quality;
-    renderer.compileAsync(effectPrograms, camera, scene).then(() => {
+    // The whole scene too, seen or not: the other rooms' floors, glass, floor marks and rings. Each one compiled when it
+    // first came into view froze the picture for 50 to 170 ms, in the middle of a walk or on the first break.
+    Promise.all([renderer.compileAsync(effectPrograms, camera, scene), renderer.compileAsync(scene, camera)]).then(() => {
       // A transparent first draw also initializes uniforms/textures; compile alone leaves
       // driver queries deferred until the first real hit on some WebGL implementations.
       effectPrograms.visible = true;
@@ -1686,7 +1699,6 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
       warmedQuality = null; // rendering still works; a later quality change can retry
     });
   }
-  ready.then(warmEffects);
 
   // ---- projection ---------------------------------------------------------
   const v3 = new THREE.Vector3();
@@ -1866,7 +1878,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
 
     // objects
     for (const o of S.objects) updateObject(o, dt, S, me);
-    if (!batchesBuilt && rigs.size && rigs.size === S.objects.length) buildBatches();
+    if (!batchesBuilt && rigs.size && rigs.size === S.objects.length) { buildBatches(); warmEffects(); }
     updateChunks(dt);
 
     // players
@@ -1934,7 +1946,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
       const pr = project(t.x, t.y, t.z);
       t.el.style.display = pr.ok ? '' : 'none';
       t.el.style.opacity = String(Math.min(1, t.life * 2));
-      t.el.style.transform = 'translate(' + pr.sx.toFixed(1) + 'px,' + pr.sy.toFixed(1) + 'px) translate(-50%,-50%)';
+      t.el.style.translate = 'calc(' + pr.sx.toFixed(1) + 'px - 50%) calc(' + pr.sy.toFixed(1) + 'px - 50%)';
     }
   }
 
@@ -2010,7 +2022,7 @@ export function createScene3D(canvas, labelsEl, hooks = {}) {
     scene.environment = quality === 'high' ? envTex : null;
     hemi.intensity = quality === 'high' ? 1.5 : 1.95; // makes up for the studio light that only high mode has
     if (floorUniforms) floorUniforms.bakeSun.value = quality === 'low' ? 0.42 : 0;
-    ready.then(warmEffects);
+    warmEffects();
     if (W) resize(W, H);
   }
 

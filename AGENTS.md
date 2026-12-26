@@ -25,7 +25,7 @@
 - **Test (Single):**
   - `npm run test:unit` — fast pure-rule/layout suites (`viewport`, `world`, `boss`, `snakes`, `duel`).
   - `node test/<suite>.js` — run one Node test suite (e.g., `node test/world.js`).
-  - Browser / feature suites: `npm run test:renderer`, `npm run test:joystick`, `npm run test:install`, `npm run test:audio`, `npm run test:minimap`, `npm run test:office-ui`, `npm run test:account-ui`, `npm run test:settings`, `npm run test:orientation`, `npm run test:mobile-chat`, `npm run test:mobile-safe-area`, `npm run test:identity`, `npm run test:scores`.
+  - Browser / feature suites: `npm run test:renderer`, `npm run test:impact`, `npm run test:joystick`, `npm run test:install`, `npm run test:audio`, `npm run test:minimap`, `npm run test:office-ui`, `npm run test:account-ui`, `npm run test:settings`, `npm run test:orientation`, `npm run test:mobile-chat`, `npm run test:mobile-safe-area`, `npm run test:identity`, `npm run test:scores`.
 - **Test (Full):**
   - `npm test` — runs gameplay suites in isolated processes (`TEST_JOBS=4` default; `TEST_JOBS=1` for serial debugging). Redis suites print `SKIP` if no Redis is reachable (`SKIP` is not a pass).
   - `npm run test:redis` — starts a throwaway podman/docker Redis container, runs the full suite (including `npm test`), and removes the container. Must pass with `All 45 checks passed` (or more) and no `SKIP`.

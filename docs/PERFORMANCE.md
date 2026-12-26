@@ -136,6 +136,25 @@ Frames drawn per second on the emulated phone, counted in a two-player game: 60 
 
 These numbers show less work per frame. They do **not** show temperature, battery use or sustained frame rate on a phone: use the [acceptance plan](#iphone-acceptance-plan) for that. Decision: [ADR 0013](adr/0013-office-art-pipeline.md).
 
+### Hitches and late impacts after the revamp
+
+Measured on an Apple M4 Pro with headless Chromium on the real GPU (ANGLE Metal), same place and inputs, other programs running. "Phone" is an emulated 844×390 touch screen with the processor slowed four times; it is not a phone.
+
+| | Before the revamp | Revamp | Now |
+| --- | --- | --- | --- |
+| Floating text, furthest from its target in a visible frame (desktop / phone) | 0 / 0 px | 495 / 267 px | 0 / 0 px |
+| Shaders compiled during ten seconds of play (desktop / phone) | 3 / 3 | 5 / 6 | 0 / 0 |
+| Longest script time in a frame, desktop | 14 ms | 17–20 ms | 6–7 ms |
+| Longest script time in a frame, phone | 24 ms | 34–137 ms | 21–23 ms |
+
+With an empty shader cache a single first-seen material froze the picture for 45–172 ms. The scene is now compiled once after the office is built, seen or not.
+
+On an isolated server behind a 110 ms round trip, our own blow was seen after 115 ms (median; up to 590 ms when the line also stalled) and 7 of 32 blows struck while walking were refused, because the server still had an older position. Now it is seen in the same frame and none is refused for distance. When a line stalls, blows can still arrive bunched inside the server's 180 ms limit and be ignored; that limit is a game rule and stays. In one stalled run a single blow was still refused for distance.
+
+Other players surged at every position update, ten times a second: a colleague walking at 420 was drawn between 37 and 781 (p5–p95). They now glide at an even pace that arrives as the next position is due: 211 to 534. This was already so before the revamp.
+
+A self-hosted server answers in 1–2 ms, Redis included. The rest of the round trip belongs to the route: measure the server directly, the edge (`/cdn-cgi/trace`) and the whole way separately before blaming any of them.
+
 ## iPhone acceptance plan
 
 Use an iPhone 17 Pro Max for a comparable run in Safari and the Home Screen app, recording actual viewport, browser/OS, quality, DPR and refresh cadence. Compare one change at a time with a cool phone and unchanged Low Power Mode/brightness; repeat after 10–15 minutes to distinguish sustained thermal behavior. These are checks to perform, not conditions already tested here.

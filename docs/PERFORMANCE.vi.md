@@ -136,6 +136,25 @@ Số khung vẽ mỗi giây trên điện thoại giả lập, đếm trong ván
 
 Các số này cho thấy mỗi khung ít việc hơn. Chúng **không** cho biết nhiệt độ, pin hay FPS duy trì trên điện thoại: hãy dùng [kế hoạch nghiệm thu](#kiểm-tra-trên-iphone). Quyết định: [ADR 0013](adr/0013-office-art-pipeline.md).
 
+### Khựng hình và cú đập trễ sau khi làm mới
+
+Đo trên Apple M4 Pro bằng Chromium headless với GPU thật (ANGLE Metal), cùng vị trí và thao tác, có chương trình khác đang chạy. "Điện thoại" là màn hình cảm ứng giả lập 844×390 với CPU bị làm chậm bốn lần, không phải điện thoại thật.
+
+| | Trước khi làm mới | Bản làm mới | Hiện tại |
+| --- | --- | --- | --- |
+| Chữ nổi, lệch xa nhất khỏi mục tiêu trong một khung nhìn thấy được (desktop / điện thoại) | 0 / 0 px | 495 / 267 px | 0 / 0 px |
+| Số shader phải biên dịch trong mười giây chơi (desktop / điện thoại) | 3 / 3 | 5 / 6 | 0 / 0 |
+| Thời gian script lâu nhất trong một khung, desktop | 14 ms | 17–20 ms | 6–7 ms |
+| Thời gian script lâu nhất trong một khung, điện thoại | 24 ms | 34–137 ms | 21–23 ms |
+
+Khi bộ nhớ đệm shader còn trống, chỉ một material lần đầu nhìn thấy đã làm hình đứng 45–172 ms. Giờ cả cảnh được biên dịch một lần sau khi dựng xong văn phòng, dù đã nhìn thấy hay chưa.
+
+Trên server cô lập với độ trễ khứ hồi 110 ms, cú đập của chính mình hiện sau 115 ms (trung vị; tới 590 ms khi đường truyền còn bị nghẽn) và 7 trên 32 cú đập lúc đang đi bị từ chối, vì server vẫn giữ vị trí cũ hơn. Giờ cú đập hiện ngay trong cùng khung và không cú nào bị từ chối vì khoảng cách. Khi đường truyền nghẽn, các cú đập vẫn có thể đến dồn trong giới hạn 180 ms của server và bị bỏ qua; giới hạn đó là luật chơi nên được giữ nguyên. Trong một lượt đo có nghẽn vẫn có một cú bị từ chối vì khoảng cách.
+
+Người chơi khác từng giật theo mỗi lần cập nhật vị trí, mười lần một giây: đồng nghiệp đi với tốc độ 420 được vẽ ở tốc độ từ 37 đến 781 (p5–p95). Giờ họ lướt đều và đến nơi đúng lúc vị trí tiếp theo sắp tới: 211 đến 534. Hiện tượng này đã có từ trước khi làm mới.
+
+Server tự host trả lời trong 1–2 ms, gồm cả Redis. Phần còn lại của thời gian khứ hồi thuộc về đường truyền: hãy đo riêng server trực tiếp, edge (`/cdn-cgi/trace`) và toàn tuyến trước khi kết luận nguyên nhân.
+
 ## Kiểm tra trên iPhone
 
 Dùng iPhone 17 Pro Max để có lượt đo tương đương với Safari và app Home Screen; ghi viewport, OS/browser, chất lượng, DPR và nhịp frame thực tế. Đổi từng yếu tố, bắt đầu khi máy mát, giữ nguyên Low Power Mode/độ sáng; lặp sau 10–15 phút để phân biệt ảnh hưởng nhiệt. Đây là kế hoạch kiểm tra, chưa phải các lượt đã chạy.

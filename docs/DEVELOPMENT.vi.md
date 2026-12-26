@@ -101,6 +101,12 @@ Geometry rig người chơi được cấp riêng; `ownedMaterials` chỉ chứa
 
 Xem [kết quả điều tra và kiểm tra máy thật](PERFORMANCE.vi.md), [ADR 0005](adr/0005-safe-mode-shadows.md). Capture/probe chẩn đoán ban đầu vẫn giữ local; regression test WebGL ở `test/renderer.cjs` đã nằm trong repo.
 
+### Cú đập và độ phản hồi
+
+`npm run test:impact` chơi bằng phím và chạm thật, trên giao diện desktop và điện thoại, và với hai người chơi qua đường truyền bị làm trễ. Test báo lỗi khi chữ nổi lệch khỏi mục tiêu ở bất kỳ khung nào nhìn thấy được, khi cú đập của chính mình phải chờ server hoặc hiện hai lần, khi cú đập lúc đang đi bị từ chối vì khoảng cách, khi một lần sửa vị trí đến muộn kéo người chơi lùi lại, khi người chơi khác đi đều mà hình lại giật, hoặc khi lần đập vỡ đầu tiên hay một góc nhìn mới phải biên dịch shader. `IMPACT_ROOT=/path/to/another/checkout` chạy test với một phiên bản khác.
+
+Chữ nổi được đặt vị trí bằng thuộc tính CSS `translate` và nảy bằng `scale`. Đừng đặt vị trí bằng `transform: translate(...)` rồi animate `scale` trên cùng phần tử: `scale` áp dụng bên ngoài `transform`, nên nó co giãn cả khoảng cách từ góc màn hình.
+
 ### Safari và máy thật
 
 Một số khác biệt chỉ có trên WebKit (ví dụ gradient canvas bị dither thành chấm màu trên iPad và iPhone) không hiện trong Chromium. Hai script mở game thật, vào phòng, chụp màn hình cách nhau một khoảng và in số lượt vẽ, không sửa trang chạy thật:

@@ -9,6 +9,7 @@ async function main() {
   try {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true });
     let page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+    await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('unsupported')); }); // newer Chromium refuses to resize a full-screen page
     const errors = [];
     const prepare = async page => {
     page.on('pageerror', e => errors.push(e.message));

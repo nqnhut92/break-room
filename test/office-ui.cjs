@@ -25,6 +25,7 @@ async function main() {
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await page.addInitScript(() => {
+        Element.prototype.requestFullscreen = () => Promise.reject(new Error('unsupported')); // newer Chromium refuses to resize a full-screen page
         localStorage.setItem('br-gfx2', 'low');
         const Original = window.WebSocket;
         window.WebSocket = class extends Original { constructor(...args) { super(...args); window.officeTestSocket = this; this.addEventListener('message', ev => { const m = JSON.parse(ev.data); if (m.t === 'serverShock') window.officeTestShock = m; if (m.t === 'hp') window.officeTestHp = m; if (m.t === 'welcome') window.officeTestWelcome = m; }); } };

@@ -234,7 +234,9 @@ canvas {
   font-weight: 800;
   white-space: nowrap;
   text-shadow: 2px 0 0 #1b2230, -2px 0 0 #1b2230, 0 2px 0 #1b2230, 0 -2px 0 #1b2230, 0 4px 0 rgba(15, 20, 30, 0.45);
-  will-change: transform;
+  will-change: translate;
+  /* scene3d.js places it with `translate`, never `transform`: `scale` is applied outside `transform`, so the pop would
+     also scale the way from the screen's corner and the text would fly in from there. */
   animation: ftpop 0.16s ease-out;
 }
 @keyframes ftpop { from { scale: 0.4; } 65% { scale: 1.25; } to { scale: 1; } }
