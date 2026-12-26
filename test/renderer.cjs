@@ -20,7 +20,7 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 956, height: 440 }, deviceScaleFactor: 3, isMobile: touch, hasTouch: touch });
     const errors = [];
     page.on('pageerror', e => { console.error('PAGE_ERROR:', e.message); errors.push(e.message); });
-    await page.route('**/scene3d.js', route => {
+    await page.route('**/scene3d.js*', route => {
       const source = fs.readFileSync(path.join(__dirname, '../public/scene3d.js'), 'utf8');
       const marker = 'renderer, build, update, pick, resize, setQuality,';
       assert.ok(source.includes(marker), 'private diagnostic export marker still exists');
@@ -81,13 +81,15 @@ async function main() {
       S.players.set(2,{...player(2),electricUntil:performance.now()+10000}); frame();
       app.pick(478,220); // Creates the remote player's private pick proxy.
       const rig=app.debug.players.get(2), geometryEvents=new Map(), materialEvents=new Map();
-      rig.g.traverse(o=>{ if(o.geometry && !geometryEvents.has(o.geometry)){geometryEvents.set(o.geometry,0);o.geometry.addEventListener('dispose',()=>geometryEvents.set(o.geometry,geometryEvents.get(o.geometry)+1));} });
+      rig.g.traverse(o=>{ if(o.geometry && !o.geometry.userData.shared && !geometryEvents.has(o.geometry)){geometryEvents.set(o.geometry,0);o.geometry.addEventListener('dispose',()=>geometryEvents.set(o.geometry,geometryEvents.get(o.geometry)+1));} });
       for(const m of [...rig.ownedMaterials,rig.electricFx.outline.material,rig.electricFx.arcs.material]){
         if(!materialEvents.has(m)){materialEvents.set(m,0);m.addEventListener('dispose',()=>materialEvents.set(m,materialEvents.get(m)+1));}
       }
-      check(!!rig.pickProxy && !!rig.electricFx, 'cleanup case includes accessory, pick proxy and electric effects');
+      const sharedGeometry=rig.hammer.children[0].geometry;let sharedGone=0;sharedGeometry.addEventListener('dispose',()=>sharedGone++);
+      check(!!rig.pickProxy && !!rig.electricFx && sharedGeometry.userData.shared, 'cleanup case includes a held model, pick proxy and electric effects');
       S.players.delete(2);frame();
       check([...geometryEvents.values()].every(n=>n===1), 'every player-owned geometry is disposed exactly once');
+      check(sharedGone===0, 'the held models stay loaded for everyone else');
       check([...materialEvents.values()].every(n=>n===1), 'private ground/ring/electric materials are disposed exactly once');
       check(sharedDisposals===0, 'body and picking materials remain shared and live');
       const baseline=app.renderer.info.memory.geometries, counts=[];

@@ -83,7 +83,7 @@ Measure room-state memory using Redis diagnostics and the provider dashboard. Ba
 | Contract tests for both stores | `test/shared.js` |
 | Boss, mini-boss and Prof. K rules | `lib/boss.js`, `lib/miniboss.js`, `lib/profk.js` |
 | Furniture layout and facing (`rot`: 0 south, PI/2 east, PI north, -PI/2 west) | `lib/world.js` |
-| 3D scene, lighting and the ✨ graphics switch (high / safe, direct render, no post-processing) | `public/scene3d.js` |
+| 3D scene, lighting and the ✨ graphics switch (high / safe, direct render, no post-processing) | `public/scene3d.js`, with `geometry3d.js`, `furniture3d.js`, `office3d.js`, `screens3d.js`, `characters3d.js` |
 
 ## Validation and token boundaries
 

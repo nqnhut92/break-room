@@ -195,9 +195,6 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
   function sparks(o, n) {
     if (scene) scene.fx.sparks(o.x, objTop(o), o.y, n);
   }
-  function debris(o, n, colors) {
-    if (scene) scene.fx.debris(o.x, scene.lift(o.type), o.y, n, colors);
-  }
   function smoke(o) {
     if (scene) scene.fx.smoke(o.x, objTop(o), o.y);
   }
@@ -574,7 +571,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         b.pl.hitUntil = performance.now() + 160;
         if (m.skill === 'electric') b.pl.electricUntil = performance.now() + 700;
         sfxHit(volumeAt(b.x, b.y), 'body', m.skill);
-        if (scene) { scene.fx.sparks(b.x, 100, b.y, 6); scene.fx.floatText(b.x, 180, b.y, '-' + Math.round(m.dmg), '#ffd27c', 20); }
+        if (scene) { scene.fx.sparks(b.x, 100, b.y, 6); if (p) scene.fx.impact(b.x + (p.x - b.x) * 0.35, 75, b.y + (p.y - b.y) * 0.35, 48); scene.fx.floatText(b.x, 180, b.y, '-' + Math.round(m.dmg), '#ffd27c', 20); }
         if (m.hp <= 0) toast(m.id + ' bị hạ! Thưởng ' + b.cfg.bounty + ' triệu, hồi sinh sau 30 giây.');
         break;
       }
@@ -613,7 +610,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         if (attacker) { attacker.swing = 1; attacker.heading = Math.atan2(s.x - attacker.x, s.y - attacker.y); showSkill(attacker, m.skill, s); }
         s.hp = m.hp;
         s.hitUntil = performance.now() + 250;
-        if (scene) scene.fx.sparks(s.x, 20, s.y, 5);
+        if (scene) { scene.fx.sparks(s.x, 20, s.y, 5); scene.fx.impact(s.x, 24, s.y, 38); }
         if (m.hp <= 0) {
           if (scene) scene.fx.debris(s.x, 15, s.y, 10, ['#86e66e', '#c8ffae', '#40a957']);
           S.snakes.delete(m.id);
@@ -665,7 +662,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         attacker.heading = Math.atan2(mole.x - attacker.x, mole.y - attacker.y);
         showSkill(attacker, m.skill, mole);
         mole.hitUntil = performance.now() + 300;
-        if (scene && m.skill !== 'milkTea') scene.fx.sparks(mole.x, 65, mole.y, 8);
+        if (scene && m.skill !== 'milkTea') { scene.fx.sparks(mole.x, 65, mole.y, 8); scene.fx.impact(mole.x, 60, mole.y, 44); }
         if (scene) scene.fx.floatText(mole.x, 130, mole.y, m.skill === 'electric' ? '⚡ TÊ TÊ!' : m.skill === 'milkTea' ? 'TRÀ SỮA!' : 'BỐP!', '#ffd24a', 18);
         sfxHit(volumeAt(mole.x, mole.y), 'body', m.skill);
         break;
@@ -686,7 +683,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         attacker.heading = Math.atan2(victim.x - attacker.x, victim.y - attacker.y);
         showSkill(attacker, m.skill, victim);
         victim.hitUntil = performance.now() + 300;
-        if (scene && m.skill !== 'milkTea') scene.fx.sparks(victim.x, 65, victim.y, 8);
+        if (scene && m.skill !== 'milkTea') { scene.fx.sparks(victim.x, 65, victim.y, 8); scene.fx.impact(victim.x, 60, victim.y, 44); }
         if (scene) scene.fx.floatText(victim.x, 130, victim.y, m.skill === 'electric' ? '⚡ TÊ TÊ!' : m.skill === 'milkTea' ? 'TRÀ SỮA!' : 'BỐP!', '#b8efff', 16);
         sfxHit(volumeAt(victim.x, victim.y), 'body', m.skill);
         break;
@@ -715,8 +712,9 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         o.hp = m.hp;
         o.shake = 1;
         o.flash = 1;
-        sparks(o, 8);
+        sparks(o, coarseUi ? 5 : 8);
         const hitter = S.players.get(m.by);
+        if (scene) scene.fx.hit(o.id, hitter ? hitter.x : o.x, hitter ? hitter.y : o.y + 1);
         if (hitter) showSkill(hitter, m.skill, o);
         const roleWords = hitter && ROLE_BY_ID[hitter.role] ? ROLE_BY_ID[hitter.role].hit : null;
         if (o.type !== 'server') floatText(o, 22, roleWords && Math.random() < 0.4 ? pick(roleWords) : pick(HIT_WORDS), '#ffffff', 16);
@@ -726,7 +724,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         if (m.by !== S.me) {
           const p = S.players.get(m.by);
           if (p) {
-            p.swing = 1;
+            p.swing = 0.9; // the blow has already landed: skip most of the wind-up
             p.d = o.x >= p.x ? 1 : -1;
             p.heading = Math.atan2(o.x - p.x, o.y - p.y);
           }
@@ -739,9 +737,9 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
         o.broken = true;
         o.hp = 0;
         o.shake = 1;
-        debris(o, 34, RUBBLE[o.type] || ['#999999']);
-        sparks(o, 26);
-        for (let i = 0; i < 4; i++) smoke(o);
+        if (scene) scene.fx.smash(o, RUBBLE[o.type] || ['#999999']);
+        sparks(o, coarseUi ? 12 : 22);
+        for (let i = 0; i < 2; i++) smoke(o);
         floatText(o, 46, '-' + fmtShort(m.cost), '#ffd34d', 22);
         if (m.cost >= 8) floatText(o, 74, pick(JOKES), '#ff8a78', 15);
         const v = volumeAt(o.x, o.y);
@@ -1183,10 +1181,12 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     b.hp = m.hp;
     b.hpT = performance.now();
     if (!m.by) return;
+    b.pl.hitUntil = performance.now() + 160;
     const v = volumeAt(b.x, b.y);
     sfxHit(v, 'body', m.skill);
     if (scene) {
       scene.fx.sparks(b.x, 120, b.y, 6);
+      if (hitter) scene.fx.impact(b.x + (hitter.x - b.x) * 0.35, 95, b.y + (hitter.y - b.y) * 0.35, 58);
       scene.fx.floatText(b.x + rand(-30, 30), 250, b.y, pick(HIT_WORDS), '#ffffff', 16);
     }
     if (m.by !== S.me) {
@@ -1585,7 +1585,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
   });
 
   // -------------------------------------------------------------- minimap ----
-  const MM_ZONE = { tile: '#6d7f94', metal: '#505a6b', wood: '#6e5538' };
+  const MM_ZONE = { tile: '#c9cdc9', metal: '#6f86a6', wood: '#d3b68f' };
   const mm = { cv: $('minimap'), base: null, k: 1, dpr: 1, on: true, w: 0, h: 0, rooms: [] };
   try {
     mm.on = localStorage.getItem('br-minimap') !== '0';
@@ -1628,9 +1628,9 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     syncMapBtn();
   });
   syncMapBtn();
-  // graphics: high by default; the choice is remembered
+  // graphics: high on computers, safe mode on phones and tablets (less heat and battery); the choice is remembered
   {
-    let q = 'high';
+    let q = coarseUi ? 'low' : 'high';
     try {
       q = localStorage.getItem('br-gfx2') || q;
     } catch (e) { /* ignore */ }
@@ -1665,15 +1665,15 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     base.height = Math.round(base.width * world.h / world.w);
     mm.k = base.width / world.w;
     const c = base.getContext('2d');
-    c.fillStyle = '#252d3f';
+    c.fillStyle = '#8fb3b0'; // the carpet of the work areas
     c.fillRect(0, 0, base.width, base.height);
     for (const z of zones) {
-      c.fillStyle = MM_ZONE[z.k] || '#252d3f';
+      c.fillStyle = MM_ZONE[z.k] || '#8fb3b0';
       c.fillRect(z.x0 * mm.k, z.y0 * mm.k, (z.x1 - z.x0) * mm.k, (z.y1 - z.y0) * mm.k);
     }
     for (const p of props) {
       if (p.k === 'rug') continue;
-      c.fillStyle = p.k === 'wall' ? (p.opaque ? '#aab4c4' : '#9fd4ff') : p.k === 'sofa' ? '#3d5a80' : '#d9d2c5';
+      c.fillStyle = p.k === 'wall' ? (p.opaque ? '#2b3446' : '#46586f') : p.k === 'sofa' ? '#e2703f' : '#f3ece0';
       const w = Math.max(1.5, p.w * mm.k);
       const h = Math.max(1.5, p.h * mm.k);
       c.fillRect(p.x * mm.k - w / 2, p.y * mm.k - h / 2, w, h);
@@ -1713,7 +1713,7 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
       if (!full && (Math.abs(o.x - me.x) > range || Math.abs(o.y - me.y) > range)) continue;
       const t = S.types[o.type];
       const solid = t && t.w >= 44 && t.h >= 36 && o.type !== 'chair' && o.type !== 'plant';
-      c.fillStyle = o.broken ? '#ff5d4a' : solid ? '#8b6f4e' : '#7a869a';
+      c.fillStyle = o.broken ? '#e0412f' : solid ? '#fbf7ee' : '#4f7f80';
       const sz = Math.max(1.6, (solid ? t.w * 0.7 : 24) * k);
       c.fillRect(x(o.x) - sz / 2, y(o.y) - sz / 2, sz, sz);
     }
@@ -1732,8 +1732,11 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
       if (p.id === S.me || !inside(p)) continue;
       c.fillStyle = '#ffffff';
       c.beginPath();
-      c.arc(x(p.x), y(p.y), 2.6 * mm.dpr, 0, Math.PI * 2);
+      c.arc(x(p.x), y(p.y), 2.8 * mm.dpr, 0, Math.PI * 2);
       c.fill();
+      c.strokeStyle = '#1b2230';
+      c.lineWidth = 1.4 * mm.dpr;
+      c.stroke();
     }
     if (S.boss && !S.boss.dead && inside(S.boss)) {
       c.fillStyle = '#ff3b2a';
@@ -2928,6 +2931,25 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     positionOfficeNotice(); // also moves the toasts below the notice, or back up
   }
 
+  // How often the 3D picture is drawn. Input, movement and the network run on every frame regardless.
+  //  - behind the "turn your phone" screen: not at all
+  //  - touch screens: at most 60 a second (a 120 Hz screen doubles the work for little gain), and 30 once nothing in
+  //    view has moved for a second
+  let mapAt = 0, owed = 0, stillFor = 0, aimAt = 0, slowFor = 0, lastEase = 0;
+  function drawScene(dt, now) {
+    owed += dt;
+    if (!scene || !S.joined || mobilePortrait()) { owed = 0; return; }
+    if (now - aimAt > 110) { aimAt = now; S.aim = nearest(); }
+    if (coarseUi) {
+      stillFor = !scene.busy || scene.busy(S) ? 0 : stillFor + dt;
+      if (owed < (stillFor > 1 ? 0.0305 : 0.0145)) return;
+      // Slower than about 45 frames a second for three seconds of play: draw fewer pixels.
+      slowFor = stillFor === 0 && owed > 0.022 ? slowFor + owed : Math.max(0, slowFor - owed * 2);
+      if (slowFor > 3 && now - lastEase > 6000) { slowFor = 0; lastEase = now; scene.ease?.(); }
+    }
+    scene.update(Math.min(0.05, owed), S);
+    owed = 0;
+  }
   function frame(now) {
     updateOfficeNotice();
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -2935,8 +2957,9 @@ import { ROLES, ROLE_BY_ID } from './roles.js?v=179428406916';
     update(dt);
     if (S.manaCfg) S.manaFrac = manaNow() / S.manaCfg.max;
     if (S.manaEmptyT > 0) S.manaEmptyT = Math.max(0, S.manaEmptyT - dt * 2.5);
-    if (scene && S.joined) scene.update(dt, S);
-    if (S.joined && (mm.on || mm.open)) mmDraw();
+    drawScene(dt, now);
+    // The map repaints about a thousand little squares; 15 times a second looks the same as 60.
+    if (S.joined && (mm.on || mm.open) && now - mapAt > 64) { mapAt = now; mmDraw(); }
     requestAnimationFrame(frame);
   }
   if (typeof window !== 'undefined') window.__gameTest = { S, get scene() { return scene; }, audio };

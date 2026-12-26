@@ -104,6 +104,38 @@ Giờ đồ đạc còn nguyên được gộp (`buildBatches`, `setBatched`): m
 
 Bản thân lệnh draw chỉ tốn khoảng 0,2 ms mỗi khung, và tỉ lệ điểm ảnh 1,5 thay cho 2 chỉ thêm 2 FPS, nên phần còn lại là duyệt scene chứ không phải GPU. Kích thước ô là đánh đổi giữa số draw và số bản ngoài màn hình vẫn bị vẽ: trong góc nhìn điện thoại headless của `test:renderer`, chế độ tiết kiệm tăng từ 288 nghìn tam giác trước khi gộp lên 684 nghìn với ô 600 (1,1 triệu với ô 900, mà trên iPad ô 900 cũng tốn thời gian script ngang ô 600; ô 300 tốn 7,7 ms). Khi đang đập ở khu làm việc (`npm run look:device -- --smash 1`, cùng iPad, chế độ đẹp), bản trước khi gộp chạy 42–44 FPS với 564–623 draw, 167–188 draw bóng và 15 ms script mỗi khung; bản đã gộp giữ 60 FPS với 162–217 draw, 72–91 draw bóng và 6–8 ms. Tốc độ đập bị giới hạn bởi mana và điểm xuất hiện là ngẫu nhiên, nên có lần chạy dừng ở lối đi không có gì trong tầm; script in bảng điểm để phân biệt những lần đó.
 
+## Làm mới văn phòng (tháng 12/2026)
+
+So với revision `724a35c` trên Chromium headless, máy Apple M4 Pro (ANGLE Metal), khung 844×390 ở DPR 3 có giả lập cảm ứng, cùng camera và cùng đồ đạc ở hai bản. Số draw và tam giác tính cả shadow pass. Thời gian là trung vị của một khung, gồm script và GPU.
+
+Safe mode, mặc định trên màn hình cảm ứng:
+
+| Draw / tam giác | Trước | Sau |
+| --- | --- | --- |
+| Góc rộng | 234 / 916k | 173 / 291k |
+| Khu làm việc | 96 / 462k | 73 / 143k |
+| Khu làm việc đã bị đập | 153 / 508k | 134 / 159k |
+| Nhóm nhân vật | 188 / 572k | 90 / 198k |
+| Đánh sếp | 90 / 83k | 47 / 39k |
+| Sảnh | 101 / 537k | 85 / 154k |
+
+Một khung ở safe mode mất 0,8–1,3 ms so với 1,3–1,9 ms trước đây, dù hình giờ là 1266×585 pixel thay vì 844×390.
+
+High mode (cả hai đều 1688×780). Số draw và tam giác là của khung có cập nhật bóng, giờ chỉ diễn ra cách một khung:
+
+| Draw / tam giác; thời gian | Trước | Sau |
+| --- | --- | --- |
+| Góc rộng | 397 / 1,83M; 4,6 ms | 264 / 577k; 2,0 ms |
+| Khu làm việc | 165 / 951k; 2,7 ms | 113 / 296k; 1,3 ms |
+| Khu làm việc đã bị đập | 238 / 997k; 3,5 ms | 186 / 312k; 1,6 ms |
+| Nhóm nhân vật | 311 / 1,07M; 3,4 ms | 138 / 379k; 1,3 ms |
+| Đánh sếp | 159 / 344k; 2,2 ms | 77 / 120k; 1,1 ms |
+| Sảnh | 157 / 1,03M; 2,7 ms | 125 / 302k; 1,3 ms |
+
+Số khung vẽ mỗi giây trên điện thoại giả lập, đếm trong ván hai người: 60 khi có chuyển động, 30 sau một giây đứng yên, 0 khi hiện lời nhắc xoay máy. Trình duyệt dừng vòng lặp khi trang bị ẩn. Texture sàn giảm từ 0,69 xuống 0,37 MB; script chính và stylesheet tăng từ 111 lên 130 KB (gzip).
+
+Các số này cho thấy mỗi khung ít việc hơn. Chúng **không** cho biết nhiệt độ, pin hay FPS duy trì trên điện thoại: hãy dùng [kế hoạch nghiệm thu](#kiểm-tra-trên-iphone). Quyết định: [ADR 0013](adr/0013-office-art-pipeline.md).
+
 ## Kiểm tra trên iPhone
 
 Dùng iPhone 17 Pro Max để có lượt đo tương đương với Safari và app Home Screen; ghi viewport, OS/browser, chất lượng, DPR và nhịp frame thực tế. Đổi từng yếu tố, bắt đầu khi máy mát, giữ nguyên Low Power Mode/độ sáng; lặp sau 10–15 phút để phân biệt ảnh hưởng nhiệt. Đây là kế hoạch kiểm tra, chưa phải các lượt đã chạy.

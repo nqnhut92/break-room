@@ -40,7 +40,7 @@ On phones, portrait shows a rotate prompt from the entry screen, including reloa
 
 Mobile layout, gesture handling and performance validation are documented in [MOBILE.md](MOBILE.md).
 
-The ✨ button switches between high and safe graphics. Safe mode retains player ground shadows and disables real-time shadows and screen halos to reduce rendering work. Phones default to safe mode, but a saved choice is preserved; switch back to safe if high was selected earlier.
+The ✨ button switches between high and safe graphics. Safe mode retains player ground shadows and disables real-time shadows to reduce rendering work. Phones default to safe mode, but a saved choice is preserved; switch back to safe if high was selected earlier.
 
 ## Automatic IT replacement
 

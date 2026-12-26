@@ -73,7 +73,7 @@ Client chỉ nhận HP hiện tại/tối đa và phiên bản máu. Không gử
 
 **Vì sao không còn vai "Sếp" cho người chơi.** VKL là NPC riêng, không phải diện mạo người chơi được chọn. Vai "Sếp" đã bỏ khỏi danh sách; lựa chọn cũ được đưa về nhân viên quèn. TML và DMM là hai NPC mini boss riêng.
 
-**Diện mạo của sếp.** Sếp dùng cùng thân dựng bằng code như người chơi (`makePlayer` trong `scene3d.js`, `gender: 'boss'`): vest xanh navy, cà vạt đỏ, tóc bạc dựng và vương miện vàng, phóng to bằng `BOSS_SCALE`. Người chơi chỉ chọn `m` hoặc `f`; màn hình vào phòng và server chỉ nhận hai giá trị đó.
+**Diện mạo của sếp.** Sếp dùng cùng thân dựng bằng code như người chơi (`makeCharacter` trong `characters3d.js`, `gender: 'boss'`): vest xanh navy, cà vạt đỏ, tóc bạc chải ngược, nẹp giữ thẳng gối phải và cây gậy ở tay trái, phóng to bằng `BOSS_SCALE`. Ông chỉ khập khiễng một chân đó. Dấu "!" trên đầu sếp đi cùng vòng cảnh báo trên sàn. Người chơi chỉ chọn `m` hoặc `f`; màn hình vào phòng và server chỉ nhận hai giá trị đó.
 
 ## Chạy trên nhiều instance thế nào
 

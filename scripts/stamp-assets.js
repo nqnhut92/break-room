@@ -5,7 +5,7 @@
 // version into the URLs of our own modules and stylesheet so every deploy uses fresh ones:
 //   index.html   game.js, viewport.js, scene3d.js (modulepreload), style.css
 //   game.js      ./scene3d.js, ./roles.js
-//   scene3d.js   ./roles.js
+//   scene3d.js   ./roles.js and the *3d.js modules it is made of, which import each other the same way
 // Vercel runs it as the build command (see vercel.json) and so does the Containerfile; locally nothing needs it. Running it again replaces the
 // previous stamp. Usage: node scripts/stamp-assets.js [directory] [version]
 
@@ -26,8 +26,8 @@ edit('index.html', (s) =>
   s
     .replace(/(href|src)="(game\.js|scene3d\.js|viewport\.js|style\.css)(?:\?v=[^"]*)?"/g, '$1="$2?v=' + version + '"'));
 edit('game.js', s => s.replace(/import '\.\/actor-collision\.js(?:\?v=[^']*)?'/g, "import './actor-collision.js?v=" + version + "'"));
-for (const file of ['game.js', 'scene3d.js']) {
-  edit(file, (s) => s.replace(/from '\.\/(audio|scene3d|roles|account|vendor\/lucide-icons)\.js(?:\?v=[^']*)?'/g, "from './$1.js?v=" + version + "'"));
+for (const file of ['game.js', 'scene3d.js', 'geometry3d.js', 'screens3d.js', 'furniture3d.js', 'office3d.js', 'characters3d.js']) {
+  edit(file, (s) => s.replace(/from '\.\/(audio|scene3d|geometry3d|screens3d|furniture3d|office3d|characters3d|roles|account|vendor\/lucide-icons)\.js(?:\?v=[^']*)?'/g, "from './$1.js?v=" + version + "'"));
 }
 // The server learns its own build from the same version (only for the real build, not when a test stamps a temp folder),
 // so it can tell the players of an older deploy to reload.

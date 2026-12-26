@@ -41,7 +41,7 @@ Before claiming the Safari smart-zoom issue or impact smoothness fully resolved 
 
 ## Current performance investigation
 
-The iPhone 17 Pro Max stutter report is still open. See [Performance](PERFORMANCE.md) ([Tiếng Việt](PERFORMANCE.vi.md)) for measured draw/resource counters, a geometry-disposal counterfactual, prioritized proposals and the hardware acceptance plan. The current implementation disables real-time shadows in safe mode and releases player-owned resources on removal; real-device FPS validation is still pending. Saved high-mode preferences are preserved. See [ADR 0005](adr/0005-safe-mode-shadows.md).
+The iPhone 17 Pro Max stutter report is still open. See [Performance](PERFORMANCE.md) ([Tiếng Việt](PERFORMANCE.vi.md)) for measured draw/resource counters, a geometry-disposal counterfactual, prioritized proposals and the hardware acceptance plan. The current implementation disables real-time shadows in safe mode and releases player-owned resources on removal; real-device FPS validation is still pending. Saved high-mode preferences are preserved. On touch screens the scene is drawn at most 60 times a second, 30 when nothing has moved in view for a second and not at all behind the portrait prompt; if frames stay slow for a few seconds the resolution steps down ([ADR 0013](adr/0013-office-art-pipeline.md)). See [ADR 0005](adr/0005-safe-mode-shadows.md).
 
 ## Orientation regression checks
 

@@ -75,7 +75,7 @@ Only current/max HP and a health revision reach clients. No human count, tier ti
 
 **Why no "Sếp" player role any more.** VKL is a dedicated NPC rather than a selectable player appearance. The role list lost "Sếp"; old saved choices fall back to a normal employee. TML and DMM are separate NPC mini-bosses.
 
-**The boss's look.** The boss is drawn with the same code-built body as the players (`makePlayer` in `scene3d.js`, `gender: 'boss'`): navy suit, red tie, silver spiky hair and a gold crown, scaled by `BOSS_SCALE`. Players only choose `m` or `f`; the join screen and the server accept only those.
+**The boss's look.** The boss is drawn with the same code-built body as the players (`makeCharacter` in `characters3d.js`, `gender: 'boss'`): navy suit, red tie, swept silver hair, a brace that keeps his right knee locked and a cane in his left hand, scaled by `BOSS_SCALE`. He limps on that one leg. A "!" over a boss's head goes with the warning circle on the floor. Players only choose `m` or `f`; the join screen and the server accept only those.
 
 ## How it works across instances
 

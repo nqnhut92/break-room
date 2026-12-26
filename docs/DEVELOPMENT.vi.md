@@ -21,7 +21,7 @@ lib/store-memory.js  cùng giao diện nhưng trong RAM, cho local và test
 lib/config.js        chọn store theo biến môi trường
 server.js            chạy local: file tĩnh + WebSocket ở /api/ws
 public/              index.html, style.css, game.js (mạng, input, HUD), audio.js (âm thanh WebAudio),
-                     scene3d.js (toàn bộ phần three.js), vendor/ (three.js chép sẵn),
+                     scene3d.js (cảnh 3D) và các module *3d.js tạo nên nó, vendor/ (three.js chép sẵn),
                      assets/textures/ (texture sàn CC0), assets/audio/ (va chạm CC0)
 test/                world.js (bố cục, đường đi), smoke.js (end-to-end, RAM), shared.js (Redis thật, hai instance)
 vercel.json          thư mục tĩnh và maxDuration
@@ -52,19 +52,31 @@ Repo không có pre-commit hook hay CI workflow tự chạy mọi thứ. `AGENTS
 
 ## Dựng hình và nâng cấp thư viện
 
-Hình 3D dùng texture có giấy phép và hình học dựng bằng code:
+Hình 3D gồm hình học dựng bằng code và bốn ảnh sàn có giấy phép. Quyết định và số đo: [ADR 0013](adr/0013-office-art-pipeline.md).
 
-- **Texture** (ambientCG, CC0, `public/assets/textures/`, ghi chú giấy phép trong `License.txt`): sàn gỗ, thảm, gạch và tấm kim loại, bản đồ màu và pháp tuyến 512 px (khoảng 0,7 MB), nhuộm màu trong `FLOOR_FILES` ở `scene3d.js`. Thiếu file thì dùng lại sàn vẽ bằng canvas như cũ.
-- **Nhân vật dựng bằng code** (`makePlayer` trong `scene3d.js`): thân "chibi" tròn làm từ hình cầu và viên nang, bốn kiểu tóc, mũ theo vai trò, sếp mặc vest xanh navy tóc bạc. Chuyển động cũng do code (thở, nhún, nghiêng, giãn co, vung búa), không dùng file model.
-- **Mọi thứ còn lại dựng bằng code** (`public/scene3d.js`) từ khối hộp bo góc, hình elip, viên nang và trụ: đồ đạc, nhân vật, tường kính, mảnh vỡ và hiệu ứng. Không có file model nên không cần giấy phép hay tải gì. `box()` bo góc, `sbox()` giữ góc vuông (tường).
-- **Xác đồ** (`buildWreck` trong `scene3d.js`) dựng từ chính các bộ phận của món đồ, lúc model của nó được cần lần đầu: đồ đứng tự do thì đổ (đồ sát tường đổ về phía trước), bàn làm việc và bàn họp sập xuống trên chân, máy móc dạng hộp bị đè bẹp, sứ và sofa vỡ tung, đèn cây và cây treo áo gãy thân. Màn hình tắt, màn hình máy tính và TV có vết nứt; vài bộ phận và mảnh vụn nằm quanh. Mỗi loại có `WRECK_VARIANTS` biến thể, ID của món đồ chọn biến thể nên mọi client (kể cả người vào sau) thấy cùng một xác. Xác không nằm trên mặt bàn có thêm vết trên sàn vẽ bằng canvas (cháy xém cho đồ điện tử, nước, đất hoặc bụi). Màn hình hay laptop đặt trên bàn bị sập sẽ rơi xuống mặt xác bàn, và đứng lại khi bàn được thay.
-- **Ánh sáng không đều mà không thêm đèn** (`buildFloorLight`, `buildContactShadows`): ba lớp phủ sàn đã gộp, không ghi depth, mỗi lớp một draw call: dải tối ở chân mọi bức tường, bóng tiếp xúc mềm dưới đồ đạc (dựng một lần khi danh sách đồ tới) và vũng sáng cộng dưới đèn trần, nhuộm màu theo tên phòng (`ROOM_LIGHT`; hành lang có vũng mờ hơn). Renderer nhận hình chữ nhật các phòng qua tham số thứ tư của `build()`. Độ cao và thứ tự vẽ cố định trong `FLOOR_LAYER`, trên thảm (1,8) và tách khỏi vết dưới xác (2,0–2,24), nên không có hai lớp nào cùng độ cao.
-- **Texture trong suốt mềm được tính bằng code, không vẽ bằng canvas** (`makeAlphaTexture`, `paintMarks`). WebKit (Safari, và Edge hay Chrome trên iPhone, iPad) dither gradient trên canvas; ở chỗ alpha gần bằng 0, bước un-premultiply khi nạp texture biến nhiễu đó thành chấm màu khắp sàn. Vũng sáng, chân tường, bóng tiếp xúc, vết dưới xác và nắng cửa sổ được dựng từng pixel thành `DataTexture`. Chromium trên desktop không dither, nên lớp phủ mềm mới phải thử trên iPhone hoặc iPad.
-- **Bóng và material cho Safari** (`fitShadowBox`, `NO_SHADOW_ON_TOUCH`): vùng bóng của mặt trời được tính lại mỗi khung theo phần sàn camera thấy (trong không gian nguồn sáng, có biên, làm tròn 40 đơn vị) thay vì hình vuông theo khoảng cách camera; trên màn hình cảm ứng, màn hình, laptop và thùng rác không đổ bóng thời gian thực; đồ còn nguyên dùng chung `bodyMat`, chỉ có bản riêng khi đang hư hại, chớp sáng hoặc bị điện giật. Đồ đứng yên được vẽ từ các batch `InstancedMesh` theo model và theo ô, và được tách khỏi scene graph (`buildBatches`, `setBatched`); món đồ quay về mesh riêng khi có gì đó làm nó chuyển động, nên hiệu ứng riêng cho từng món sau này phải đưa nó ra khỏi batch (mở rộng điều kiện `idle` trong `update`). Số đo và lý do: [Hiệu năng](PERFORMANCE.vi.md#chế-độ-đẹp-trên-ipad-và-iphone-tháng-112026).
+| Module trong `public/` | Nội dung |
+| --- | --- |
+| `geometry3d.js` | Hàm dựng khối (`box`, `sbox`, `pillow`, `turned`, `merge`…), đổ bóng tính sẵn, và một material có ánh sáng dùng chung cho mọi thứ (`makeBodyMaterial`) |
+| `screens3d.js` | Atlas hình trên màn hình, poster và biển báo, đường chân trời ngoài cửa sổ |
+| `furniture3d.js` | Cả 22 loại đồ: nguyên vẹn, móp méo, thành xác, và các mảnh văng ra |
+| `office3d.js` | Sàn, tường, kính, cửa sổ, cửa, và màu của từng phòng (`STYLE`) |
+| `characters3d.js` | Người chơi, VKL, TML, DMM, Prof. K, và đồ họ cầm |
+| `scene3d.js` | Camera, đèn, batch, chuyển động, hiệu ứng, chọn vật, chất lượng |
 
-Three.js được chép sẵn vào `public/vendor/` (MIT, kèm giấy phép), không tải từ CDN. Muốn nâng cấp: `npm install three@<phiên bản> --save-dev` rồi chép `three.module.min.js` (thư mục `build`) cùng `BufferGeometryUtils.js` (từ `examples/jsm/utils`) vào `public/vendor/`, và `RoundedBoxGeometry.js`, `RoomEnvironment.js` (từ `examples/jsm/geometries` và `examples/jsm/environments`) vào `public/vendor/jsm/` với cùng tên thư mục.
+- **Một kiểu đỉnh, một material.** Màu đỉnh mang màu sơn, alpha mang độ bóng, nên cả chiếc bàn cùng mọi thứ trên đó chỉ là một draw. `material.clone()` làm mất phần sửa shader: hãy gọi lại `makeBodyMaterial()`.
+- **Texture** (ambientCG, CC0, `public/assets/textures/`, ghi chú giấy phép trong `License.txt`): bản đồ màu gỗ, thảm, gạch và tấm kim loại 512 px (khoảng 0,36 MB), nhuộm màu trong `FLOOR_FILES` ở `office3d.js`. Thiếu file thì dùng màu trơn.
+- **Ánh sáng sàn được tính sẵn một lần** (`bakeFloor`): bóng ở chân tường và dưới đồ đạc, nắng cửa sổ và sắc màu của phòng nằm trong một texture nhỏ mà shader của sàn đọc. Không có lớp phủ nên không có gì nhấp nháy với thảm.
+- **Nhân vật** (`makeCharacter`): mỗi người là một mesh có da với 15 xương. Màu da, tóc, quần áo và kính suy ra từ ID nên ai cũng thấy cùng một đồng nghiệp. `updatePlayer` tạo chuyển động bằng code. Bên trái là +x; gối gập khi `shin.rotation.x` dương. Nẹp của VKL ở chân phải, gậy ở tay trái. Geometry có `userData.shared` (búa, ly, súng điện, gậy) không bị hủy cùng người chơi.
+- **Hư hại** có ba dạng: nguyên, `battered()` từ 40% sát thương (vết nứt, màn hình lỗi), và `wreck(variant)`. ID của món đồ chọn một trong các `WRECK_VARIANTS` nên mọi client, kể cả người vào sau, thấy cùng một xác. Màn hình trên bàn bị sập sẽ rơi theo. Cả ba chỉ được dựng khi cần lần đầu.
+- **Va chạm**: `fx.hit` hất món đồ ra xa cú đánh và hiện ngôi sao, `fx.smash` thêm dăm gỗ, kính hoặc giấy theo loại, `fxRepair` đánh dấu đồ mới thay. Búa chạm đích 83 ms sau khi bấm. Khi bật `prefers-reduced-motion`, camera không rung.
+- **Hình trên màn hình** đi theo màu của instance để dịch chỗ đọc atlas (`cellOffset`), nên các màn hình trong batch vẫn hiện nội dung khác nhau.
+- **Đồ trong suốt** (`updateVeil`): món đồ cao nằm giữa camera và nhân vật của bạn sẽ trở nên trong mờ.
+- **Texture trong suốt mềm được tính bằng code, không vẽ bằng canvas** (`makeAlphaTexture`, `paintMarks`). WebKit (Safari, và Edge hay Chrome trên iPhone, iPad) dither gradient trên canvas; ở chỗ alpha gần bằng 0, bước un-premultiply khi nạp texture biến nhiễu đó thành chấm màu khắp sàn. Bóng tròn dưới chân và vết dưới xác được dựng từng pixel thành `DataTexture`. Chromium trên desktop không dither, nên lớp phủ mềm mới phải thử trên iPhone hoặc iPad.
+- **Bóng và material cho Safari** (`fitShadowBox`, `NO_SHADOW_ON_TOUCH`): vùng bóng của mặt trời được tính lại mỗi khung theo phần sàn camera thấy (trong không gian nguồn sáng, có biên, làm tròn 40 đơn vị) thay vì hình vuông theo khoảng cách camera; trên màn hình cảm ứng, màn hình, laptop và thùng rác không đổ bóng thời gian thực; đồ còn nguyên dùng chung `bodyMat`, chỉ có bản riêng khi đang chớp sáng hoặc bị điện giật. Đồ đứng yên được vẽ từ các batch `InstancedMesh` theo model và theo ô, và được tách khỏi scene graph (`buildBatches`, `setBatched`); món đồ quay về mesh riêng khi có gì đó làm nó chuyển động, nên hiệu ứng riêng cho từng món sau này phải đưa nó ra khỏi batch (mở rộng điều kiện `idle` và chỗ thoát sớm trong `updateObject`). Số đo và lý do: [Hiệu năng](PERFORMANCE.vi.md#chế-độ-đẹp-trên-ipad-và-iphone-tháng-112026).
 
-Cần trình duyệt có WebGL. Điện thoại yếu có thể giật, màn hình cảm ứng mặc định dùng chế độ an toàn với độ phân giải gốc và bóng tròn dưới chân, không render bóng thời gian thực. Lựa chọn chế độ cao đã lưu vẫn được áp dụng.
+Three.js được chép sẵn vào `public/vendor/` (MIT, kèm giấy phép), không tải từ CDN. Muốn nâng cấp: `npm install three@<phiên bản> --save-dev` rồi chép `three.module.min.js` (thư mục `build`) cùng `BufferGeometryUtils.js` (từ `examples/jsm/utils`) vào `public/vendor/`, và `RoomEnvironment.js` (từ `examples/jsm/environments`) vào `public/vendor/jsm/environments/`.
+
+Cần trình duyệt có WebGL. Điện thoại yếu có thể giật, màn hình cảm ứng mặc định dùng chế độ an toàn: tối đa 1,5 pixel cho mỗi CSS pixel, ánh sáng sàn tính sẵn và bóng tròn dưới chân, không render bóng thời gian thực. Lựa chọn chế độ cao đã lưu vẫn được áp dụng.
 
 ## Chỉnh map và đồ họa
 

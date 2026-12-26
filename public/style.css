@@ -56,12 +56,19 @@
 
 :root {
   --bg: #0d1017;
-  --panel: rgba(18, 22, 31, 0.82);
-  --line: rgba(255, 255, 255, 0.12);
+  /* Ink panels, dense enough to read over a bright office. No backdrop blur: it re-filters the moving 3D picture
+     behind every panel on every frame, which is expensive on phones. */
+  --panel: rgba(23, 31, 44, 0.9);
+  --sheet: #1b2433;
+  --field: #101722;
+  --line: rgba(255, 255, 255, 0.14);
   --text: #eef1f6;
-  --muted: #9aa4b5;
+  --muted: #a9b4c6;
   --accent: #ff5d4a;
   --accent-2: #ffb02e;
+  --teal: #2ea394;
+  /* a hard dark edge keeps small white text readable on a light floor */
+  --ink-edge: 1px 0 0 #1b2230, -1px 0 0 #1b2230, 0 1px 0 #1b2230, 0 -1px 0 #1b2230, 0 2px 3px rgba(15, 20, 30, 0.7);
   /* One sans stack for everything (also mirrored by UI_FONT in scene3d.js for canvas text). Segoe UI on Windows and
      San Francisco on macOS both carry the full Vietnamese set; never put a system serif such as Georgia first. */
   --font-ui: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -134,14 +141,31 @@ canvas {
   font-weight: 700;
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(10, 13, 20, 0.72);
-  color: #eef1f6;
-  text-shadow: 0 1px 2px #000;
+  background: rgba(23, 31, 44, 0.88);
+  color: #fff;
 }
-.plabel.me .nm { color: #ffd34d; }
+.plabel.me .nm { background: #ffd34d; color: #1b2230; }
+/* a strike is on its way: the "!" pops up over the boss together with the warning circle on the floor */
+.plabel.warn::before {
+  content: '!';
+  width: 30px;
+  height: 30px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-sizing: border-box;
+  background: #e63b2a;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+  animation: warnpop 0.18s ease-out;
+}
+@keyframes warnpop { from { scale: 0.2; } 70% { scale: 1.25; } to { scale: 1; } }
 /* spawn protection: a shield before the name until the player moves or attacks */
 .plabel.shielded .nm::before { content: '🛡️ '; }
-.plabel .rl { font-size: 10.5px; font-weight: 600; color: #c9d1de; text-shadow: 0 1px 2px #000; line-height: 1.1; }
+.plabel .rl { font-size: 10.5px; font-weight: 700; color: #fff; text-shadow: var(--ink-edge); line-height: 1.2; }
 #joinForm .opt { color: var(--muted); opacity: .7; font-size: 12px; }
 .plabel .rl:empty { display: none; }
 .plabel .bub {
@@ -209,9 +233,11 @@ canvas {
   top: 0;
   font-weight: 800;
   white-space: nowrap;
-  text-shadow: 0 0 4px #000, 0 2px 3px #000;
+  text-shadow: 2px 0 0 #1b2230, -2px 0 0 #1b2230, 0 2px 0 #1b2230, 0 -2px 0 #1b2230, 0 4px 0 rgba(15, 20, 30, 0.45);
   will-change: transform;
+  animation: ftpop 0.16s ease-out;
 }
+@keyframes ftpop { from { scale: 0.4; } 65% { scale: 1.25; } to { scale: 1; } }
 
 .pill {
   background: var(--panel);
@@ -220,7 +246,6 @@ canvas {
   padding: 6px 12px;
   font-size: 13px;
   color: var(--text);
-  backdrop-filter: blur(6px);
 }
 
 .btn {
@@ -231,9 +256,10 @@ canvas {
   background: var(--panel);
   border-radius: 12px;
   padding: 10px 14px;
+  box-shadow: 0 2px 0 rgba(15, 20, 30, 0.45);
 }
-.btn:hover { border-color: rgba(255, 255, 255, 0.35); }
-.btn:active { transform: translateY(1px); }
+.btn:hover { border-color: rgba(255, 255, 255, 0.4); }
+.btn:active { transform: translateY(2px); box-shadow: none; }
 .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 /* text-like fields: a 1px ring plus a soft halo instead of an offset outline */
 .card select:focus-visible {
@@ -265,11 +291,13 @@ canvas {
 
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn.smash {
-  background: linear-gradient(180deg, #ff6a55, #e63b2a);
-  border-color: #ff8a78;
+  background: linear-gradient(180deg, #ef4e3b, #d8321f);
+  border-color: #ff9c8c;
   font-weight: 800;
   letter-spacing: 0.04em;
+  box-shadow: 0 4px 0 #971d10; /* a key you want to hit */
 }
+.btn.smash:active { transform: translateY(3px); box-shadow: 0 1px 0 #971d10; }
 .btn.it {
   font-size: 13px;
   padding: 8px 12px;
@@ -308,7 +336,6 @@ canvas {
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 4px 12px;
-  backdrop-filter: blur(6px);
   font-size: 13px;
 }
 .board-head { display: flex; align-items: baseline; gap: 8px; }
@@ -472,7 +499,6 @@ canvas {
   background: rgba(10, 13, 20, 0.72);
   border: 1px solid var(--line);
   border-radius: 999px;
-  backdrop-filter: blur(6px);
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
   transition: opacity 1s;
@@ -572,7 +598,10 @@ canvas {
   inset: 0;
   display: flex;
   padding: 16px;
-  background: radial-gradient(circle at 50% 30%, rgba(40, 50, 75, 0.92), rgba(8, 10, 15, 0.97));
+  /* the office's own colours: carpet teal, with the diagonal light of the windows across it */
+  background:
+    linear-gradient(115deg, transparent 0 22%, rgba(255, 240, 205, 0.13) 22% 34%, transparent 34% 40%, rgba(255, 240, 205, 0.09) 40% 58%, transparent 58%),
+    linear-gradient(180deg, #2d6f6a, #17343f);
   z-index: 10;
   overflow-y: auto; /* the card is taller than a phone in landscape */
 }
@@ -581,7 +610,7 @@ canvas {
 
 .card {
   width: min(420px, 100%);
-  background: #151a25;
+  background: var(--sheet);
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 24px;
@@ -606,7 +635,7 @@ canvas {
   padding: 10px 12px;
   font-weight: 700;
   font-size: 15px;
-  background: #0f131c;
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 12px;
 }
@@ -624,7 +653,7 @@ canvas {
   gap: 12px;
   min-height: 46px;
   padding: 12px 14px;
-  background: #0f131c;
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 12px;
   cursor: pointer;
@@ -653,7 +682,7 @@ canvas {
   height: 46px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: linear-gradient(100deg, #0f131c 30%, #1a2030 50%, #0f131c 70%) 0 0 / 200% 100%;
+  background: linear-gradient(100deg, var(--field) 30%, #202b3d 50%, var(--field) 70%) 0 0 / 200% 100%;
   animation: skel 1.2s ease-in-out infinite;
 }
 .roomskel:nth-child(2) { animation-delay: 0.15s; }
@@ -665,7 +694,7 @@ canvas {
   font: inherit;
   font-size: 16px;
   color: var(--text);
-  background: #0f131c;
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
@@ -679,7 +708,7 @@ canvas {
   font: inherit;
   font-size: 16px;
   color: var(--text);
-  background-color: #0f131c;
+  background-color: var(--field);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a4adbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
@@ -691,7 +720,7 @@ canvas {
   cursor: pointer;
   width: 100%;
 }
-.card select option { background: #151a25; color: var(--text); }
+.card select option { background: var(--sheet); color: var(--text); }
 @media (forced-colors: active) {
   .card select { appearance: auto; background-image: none; }
 }
@@ -728,7 +757,7 @@ canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast { animation: none; }
+  .toast, .ftext, .plabel.warn::before { animation: none; }
 }
 
 /* health: the pill in the top bar, the boss's bar, the knocked-out card and the red flash when a punch lands */
@@ -771,9 +800,9 @@ canvas {
     bottom: max(20px, var(--safe-bottom));
     width: clamp(104px, calc(27 * var(--game-vh)), 176px); /* phones stay 104–110px; an 11" iPad reaches the 176px cap (136px looked small there) */
     aspect-ratio: 1;
-    border: 2px solid rgba(255, 255, 255, 0.22);
+    border: 2px solid rgba(255, 255, 255, 0.55);
     border-radius: 50%;
-    background: rgba(18, 22, 31, 0.5);
+    background: rgba(23, 31, 44, 0.42);
     pointer-events: auto;
     touch-action: none;
   }
@@ -782,8 +811,8 @@ canvas {
     width: 42%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: rgba(238, 241, 246, 0.8);
-    box-shadow: 0 3px 12px #0006;
+    background: #f4f1ea;
+    box-shadow: 0 3px 0 rgba(15, 20, 30, 0.4);
     pointer-events: none;
   }
   #topbar { left: max(10px, var(--safe-left)); right: max(10px, var(--safe-right)); flex-wrap: nowrap; align-items: flex-start; }
@@ -868,6 +897,7 @@ canvas {
 .pill.rage.full #rageFill { background: #ffd24a; }
 .btn.ult { font-weight: 800; color: #1a1205; background: linear-gradient(180deg, #ffd24a, #ff8a3d); border-color: #ffd24a; animation: ultPulse 0.9s ease-in-out infinite; }
 @keyframes ultPulse { 50% { box-shadow: 0 0 16px rgba(255, 190, 60, 0.9); transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .btn.ult { animation: none; } }
 @media (max-width: 640px) { .pill.rage .hp-track { width: 44px; } } /* the phone keeps the bar, only shorter */
 
 /* Shared horizontal join form on laptops and touch landscape screens. */
@@ -888,7 +918,7 @@ canvas {
   #sideBtns #zoomBtns { display: flex; flex-direction: column; gap: 6px; }
   #sideBtns #zoomBtns .btn { width: 44px; height: 44px; font-size: 24px; }
   #emoteBtn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 48px; font-size: 22px; }
-  #emoteTray { position: fixed; z-index: 28; left: 50%; bottom: max(76px, calc(var(--safe-bottom) + 66px)); transform: translateX(-50%); display: block; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: #151a25; box-shadow: 0 8px 30px #0008; }
+  #emoteTray { position: fixed; z-index: 28; left: 50%; bottom: max(76px, calc(var(--safe-bottom) + 66px)); transform: translateX(-50%); display: block; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); box-shadow: 0 8px 30px #0008; }
   #emoteTray #emotes { display: grid; grid-template-columns: repeat(8, 44px); gap: 4px; width: auto; overflow: visible; }
   #emoteTray #emotes button { width: 44px; height: 44px; padding: 0; font-size: 24px; }
   #mobileBottomControls #chatBtn { order: 2; }
@@ -1126,7 +1156,7 @@ canvas {
 .full-map-heading { display: flex; justify-content: space-between; align-items: center; color: #e5edf7; padding-bottom: 6px; font-size: 13px; }
 #fullMapClose { pointer-events: auto; min-width: 44px; min-height: 44px; font-size: 22px; }
 #fullMapCanvas { position: static; inset: auto; display: block; width: 100%; height: min(62vh, 560px); }
-.plabel .boss-motto { display: block; max-width: none; white-space: nowrap; text-align: center; font-size: 11px; line-height: 1.2; color: #e1cfa4; text-shadow: 0 1px 3px #000; }
+.plabel .boss-motto { display: block; max-width: none; white-space: nowrap; text-align: center; font-size: 11px; line-height: 1.2; font-weight: 700; color: #ffe9b8; text-shadow: var(--ink-edge); }
 @media (pointer: coarse) { .plabel .boss-motto { display: none; } .full-map-panel { width: 68vw; } #fullMapCanvas { height: 58vh; } }
 
 /* The compact mobile dock keeps all tap targets anchored while history grows upward. */

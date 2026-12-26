@@ -104,6 +104,38 @@ Untouched furniture is now batched (`buildBatches`, `setBatched`): one `Instance
 
 Draw calls themselves took about 0.2 ms a frame, and pixel ratio 1.5 instead of 2 gained 2 FPS, so the remaining cost was scene traversal, not the GPU. The cell size trades draws against off-screen copies: in the headless phone view of `test:renderer`, safe mode went from 288k triangles before batching to 684k with 600-unit cells (1.1M with 900, which also cost the same script time as 600 on the iPad; 300 cost 7.7 ms). While smashing in the workspace (`npm run look:device -- --smash 1`, same iPad, high mode) the build before batching ran at 42–44 FPS with 564–623 draws, 167–188 shadow draws and 15 ms of script a frame; the batched build stays at 60 FPS with 162–217 draws, 72–91 shadow draws and 6–8 ms. Smashing is limited by mana and the spawn point is random, so a run can end in an aisle with nothing in reach; the script prints the scoreboard so such runs can be told apart.
 
+## Office revamp (December 2026)
+
+Compared with revision `724a35c` in headless Chromium on an Apple M4 Pro (ANGLE Metal), 844×390 at DPR 3 with touch emulation, the same camera and objects in both builds. Draws and triangles include the shadow pass. Times are the median for one frame, script plus GPU.
+
+Safe mode, the default on touch:
+
+| Draws / triangles | Before | After |
+| --- | --- | --- |
+| Wide view | 234 / 916k | 173 / 291k |
+| Work area | 96 / 462k | 73 / 143k |
+| Smashed work area | 153 / 508k | 134 / 159k |
+| Group of characters | 188 / 572k | 90 / 198k |
+| Boss fight | 90 / 83k | 47 / 39k |
+| Lobby | 101 / 537k | 85 / 154k |
+
+Safe-mode frames took 0.8–1.3 ms against 1.3–1.9 ms before, although the picture is now 1266×585 pixels instead of 844×390.
+
+High mode (1688×780 in both). Draws and triangles are for a frame that refreshes the shadows, which now happens every other frame:
+
+| Draws / triangles; time | Before | After |
+| --- | --- | --- |
+| Wide view | 397 / 1.83M; 4.6 ms | 264 / 577k; 2.0 ms |
+| Work area | 165 / 951k; 2.7 ms | 113 / 296k; 1.3 ms |
+| Smashed work area | 238 / 997k; 3.5 ms | 186 / 312k; 1.6 ms |
+| Group of characters | 311 / 1.07M; 3.4 ms | 138 / 379k; 1.3 ms |
+| Boss fight | 159 / 344k; 2.2 ms | 77 / 120k; 1.1 ms |
+| Lobby | 157 / 1.03M; 2.7 ms | 125 / 302k; 1.3 ms |
+
+Frames drawn per second on the emulated phone, counted in a two-player game: 60 while anything moves, 30 after a second of stillness, 0 behind the portrait prompt. The browser stops the loop when the page is hidden. Floor textures went from 0.69 to 0.37 MB; the main scripts and stylesheet from 111 to 130 KB gzipped.
+
+These numbers show less work per frame. They do **not** show temperature, battery use or sustained frame rate on a phone: use the [acceptance plan](#iphone-acceptance-plan) for that. Decision: [ADR 0013](adr/0013-office-art-pipeline.md).
+
 ## iPhone acceptance plan
 
 Use an iPhone 17 Pro Max for a comparable run in Safari and the Home Screen app, recording actual viewport, browser/OS, quality, DPR and refresh cadence. Compare one change at a time with a cool phone and unchanged Low Power Mode/brightness; repeat after 10–15 minutes to distinguish sustained thermal behavior. These are checks to perform, not conditions already tested here.

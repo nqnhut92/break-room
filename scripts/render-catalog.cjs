@@ -12,6 +12,7 @@ async function main() {
   const port = await app.start(0);
 
   const browser = await playwright.chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
   });
@@ -46,7 +47,7 @@ async function main() {
   <script type="module">
     import { createScene3D } from '/scene3d.js';
     const data = ${JSON.stringify({
-      world: W.WORLD, props: W.PROPS, zones: W.ZONES, bossRoom: W.BOSS_ROOM, objects: W.OBJECTS, types: W.TYPES
+      world: W.WORLD, props: W.PROPS, zones: W.ZONES, rooms: W.FLOOR_ROOMS, bossRoom: W.BOSS_ROOM, objects: W.OBJECTS, types: W.TYPES
     })};
     const canvas = document.querySelector('canvas');
     const labels = document.querySelector('#labels');
@@ -55,7 +56,7 @@ async function main() {
     app.setQuality('high');
     app.resize(window.innerWidth, window.innerHeight);
     await app.ready;
-    app.build(data.world, data.props, data.zones);
+    app.build(data.world, data.props, data.zones, data.rooms);
 
     const S = {
       world: data.world,

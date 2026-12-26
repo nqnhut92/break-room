@@ -5,7 +5,7 @@
 - **Purpose:** Multiplayer 3D office-smashing web game where players join shared rooms (`BR-1`, `BR-2`), smash furniture, battle bosses/mini-bosses (VKL, TML, DMM, Prof. K) and moles, and compete on daily room damage boards.
 - **Stack:**
   - **Runtime & Server:** Node.js 20+ (`server.js`), WebSocket (`ws`), Vercel Serverless Functions (`api/`).
-  - **Frontend:** Vanilla JavaScript, HTML/CSS, Three.js (`public/scene3d.js`, `public/game.js`, `public/viewport.js`), Lucide icons, PWA/Home Screen support.
+  - **Frontend:** Vanilla JavaScript, HTML/CSS, Three.js (`public/scene3d.js` and the `public/*3d.js` modules it is made of, `public/game.js`, `public/viewport.js`), Lucide icons, PWA/Home Screen support.
   - **State & Persistence:** In-memory store (`lib/store-memory.js`) for single-process local runs; Redis (`ioredis`, `lib/store-redis.js`) for multi-instance/Vercel pub/sub & room state; optional PostgreSQL (`pg`, `migrations/*.sql`) + Auth.js (`@auth/core`) for Google login, per-room characters, 24h chat history, and daily scoreboards.
   - **Testing:** Node.js built-in test runner (`node --test` via `scripts/test.js`), Playwright (`test/*.cjs`) for browser/mobile/renderer checks, podman/docker scripts for Redis and Postgres suites.
 - **Docs Map:**
@@ -53,7 +53,7 @@
 ## 4. Code Style & Patterns
 
 - Server and `lib/` use CommonJS (`'use strict';`); `public/` uses vanilla browser scripts without a bundler.
-- All 3D furniture and characters are code-built in `public/scene3d.js` (no external model files): use `box()` for rounded furniture, `sbox()` for sharp walls/frames, and `ell()`, `pill()`, `cyl()` for round shapes; `bodyMat` is not flat-shaded.
+- All 3D furniture and characters are code-built in `public/furniture3d.js`, `public/office3d.js` and `public/characters3d.js`, with the helpers in `public/geometry3d.js` (no external model files): use `box()` for rounded furniture, `sbox()` for sharp walls/frames, and `ell()`, `pill()`, `cyl()` for round shapes; everything shares the material from `makeBodyMaterial()`, which must not be cloned (`clone()` drops its shader patch).
 - Keep `lib/store-memory.js` and `lib/store-redis.js` API-compatible (`npm run check:store`).
 
 ## 5. Definition of Done

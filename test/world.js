@@ -204,6 +204,10 @@ step('stamp-assets puts one version on every module URL and can run twice', () =
   assert.ok(!/aaa111/.test(html + read('game.js') + read('scene3d.js')), 'the old stamp is replaced, not stacked');
   assert.ok(read('game.js').includes("from './scene3d.js?v=bbb222'") && read('game.js').includes("from './roles.js?v=bbb222'"));
   assert.ok(read('scene3d.js').includes("from './roles.js?v=bbb222'"), 'scene3d and game.js import roles.js by the same URL');
+  // every relative import between the 3D modules carries the stamp, or a browser could mix two builds
+  for (const f of fs.readdirSync(tmp).filter((n) => n.endsWith('3d.js'))) {
+    for (const m of read(f).matchAll(/from '(\.\/[a-z0-9-]+\.js)([^']*)'/g)) assert.strictEqual(m[2], '?v=bbb222', f + ' imports ' + m[1] + ' stamped');
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 

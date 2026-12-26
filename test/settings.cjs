@@ -15,7 +15,7 @@ async function main(){
     for(const [width,height] of (stubRenderer ? [[740,320],[800,360],[844,390],[956,440]] : [[844,390]])){
       const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
-      if(stubRenderer)await page.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(q){window.testQuality=q},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
+      if(stubRenderer)await page.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(q){window.testQuality=q},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
       await page.addInitScript(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(new Error('unsupported'));if(screen.orientation)screen.orientation.lock=()=>Promise.reject(new Error('unsupported'));});
       await page.goto(`http://localhost:${port}/?room=br-1`);
       await page.fill('#nameInput','Settings '+width);await page.click('#joinBtn');await page.waitForFunction(()=>document.getElementById('overlay').classList.contains('gone'));
@@ -30,11 +30,12 @@ async function main(){
       assert.ok(b.resetBtn.y>b.copyLink.y&&Math.abs(b.resetBtn.w-(b.copyLink.x+b.copyLink.w-b.helpBtn.x))<1);
       assert.ok(Object.values(b).every(v=>v.h>=44&&v.bottom<=height&&v.x>=0&&v.x+v.w<=width));
       ok(width+'x'+height+': five controls form two aligned pairs and a full-width reset row');
-      assert.equal(await page.locator('#gfxBtn').getAttribute('aria-pressed'),'true');
-      await page.click('#gfxBtn');assert.equal(await page.locator('#gfxBtn').getAttribute('aria-pressed'),'false');
-      assert.equal(await page.evaluate(()=>localStorage.getItem('br-gfx2')),'low');
+      // touch screens start in safe mode; the button switches to high and back, and the choice is stored
+      assert.equal(await page.locator('#gfxBtn').getAttribute('aria-pressed'),'false');
       await page.click('#gfxBtn');assert.equal(await page.locator('#gfxBtn').getAttribute('aria-pressed'),'true');
       assert.equal(await page.evaluate(()=>localStorage.getItem('br-gfx2')),'high');
+      await page.click('#gfxBtn');assert.equal(await page.locator('#gfxBtn').getAttribute('aria-pressed'),'false');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('br-gfx2')),'low');
       await page.click('#mapBtn');assert.equal(await page.locator('#minimap').isVisible(),false);
       assert.equal(await page.locator('#zoomBtns').evaluate(e=>e.parentElement.id),'sideBtns');
       assert.equal(await page.locator('#skillBtn').evaluate(e=>e.parentElement.id),'bottombar');
@@ -71,7 +72,7 @@ async function main(){
       await page.close();
     }
     const desktop=await browser.newPage({viewport:{width:1100,height:720}});
-    await desktop.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:'export function createScene3D(){return {resize(){},setQuality(){},zoomLimits(){return {}}}}'}));
+    await desktop.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:'export function createScene3D(){return {resize(){},setQuality(){},zoomLimits(){return {}}}}'}));
     await desktop.goto(`http://localhost:${port}`);await desktop.waitForFunction(()=>document.getElementById('roomList').getAttribute('aria-busy')==='false');
     for(const id of ['helpBtn','mapBtn','gfxBtn'])assert.equal(await desktop.locator('#'+id).evaluate(e=>e.parentElement.id),'sideTools');
     assert.equal(await desktop.locator('#copyLink').evaluate(e=>e.parentElement.id),'topLeft');

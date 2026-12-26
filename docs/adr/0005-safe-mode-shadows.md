@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Recorded: 2026-11-04
-- Supersedes: the safe-mode shadow policy in [0003](0003-direct-rendering.md); direct rendering without a composer remains accepted.
+- Supersedes: the safe-mode shadow policy in [0003](0003-direct-rendering.md); direct rendering without a composer remains accepted. Dynamic resolution, left out here, was added by [0013](0013-office-art-pipeline.md).
 
 ## Context
 

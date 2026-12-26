@@ -19,11 +19,18 @@ async function main() {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.route('**/scene3d.js', r => {
       const source = fs.readFileSync(path.join(__dirname,'../public/scene3d.js'),'utf8');
-      return r.fulfill({contentType:'application/javascript',body:source
-        // Frame the whole floor: camera distance and far plane follow the world's width, not a fixed scale.
-        .replace('new THREE.PerspectiveCamera(42, 1, 20, 7000)', `new THREE.PerspectiveCamera(42, 1, 20, ${Math.round(W.WORLD.w * 1.8)})`)
-        .replace('const ZOOM_MAX = 2300;', `const ZOOM_MAX = ${Math.round(W.WORLD.w * 1.2)};`)
-        .replace('const ZOOM_START = coarse ? 900 : 1300;', `const ZOOM_START = ${Math.round(W.WORLD.w * 0.98)};`)});
+      // Frame the whole floor: camera distance and far plane follow the world's width, not a fixed scale.
+      const far = Math.round(W.WORLD.w * 1.8), dist = Math.round(W.WORLD.w * 1.06);
+      let body = source;
+      for (const [from, to] of [
+        [/new THREE\.PerspectiveCamera\((\d+), 1, 20, \d+\)/, `new THREE.PerspectiveCamera($1, 1, 20, ${far})`],
+        [/const zoomRange = h => \{/, `const zoomRange = h => { return { min: ${dist}, max: ${dist}, start: ${dist} };`],
+        [/pitch: 0\.58, ready/, 'pitch: 0.9, ready'],
+      ]) {
+        assert.match(body, from, 'capture-office.cjs no longer matches the camera in scene3d.js');
+        body = body.replace(from, to);
+      }
+      return r.fulfill({contentType:'application/javascript',body});
     });
     const data = JSON.stringify({world:W.WORLD,props:W.PROPS,zones:W.ZONES,objects:W.OBJECTS,types:W.TYPES,rooms:W.FLOOR_ROOMS});
     await page.route('**/office-overview', r => r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#0d1017}canvas{display:block;width:100vw;height:100vh}#labels{display:none}</style><canvas id="view"></canvas><div id="labels"></div><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script><script type="module">
@@ -31,7 +38,7 @@ async function main() {
       const data=${data};
       const scene=createScene3D(document.getElementById('view'),document.getElementById('labels'));
       scene.resize(innerWidth,innerHeight);scene.setQuality('high');await scene.ready;
-      scene.build(data.world,data.props,data.zones);scene.cameraTo(data.world.w/2,data.world.h/2);
+      scene.build(data.world,data.props,data.zones,data.rooms);scene.cameraTo(data.world.w/2,data.world.h/2);
       const S={me:1,players:new Map(),minis:new Map(),snakes:new Map(),types:data.types,shake:0,
         objects:data.objects.map(o=>({...o,hp:data.types[o.type].hp,hpMax:data.types[o.type].hp,broken:false,shake:0,flash:0,pop:0}))};
       window.captureData=data;

@@ -21,7 +21,7 @@ lib/store-memory.js  same interface in RAM, for local runs and tests
 lib/config.js        picks the store from environment variables
 server.js            local run: static files + WebSocket at /api/ws
 public/              index.html, style.css, game.js (network, input, HUD), audio.js (WebAudio sound),
-                     scene3d.js (all the three.js code), vendor/ (vendored three.js),
+                     scene3d.js (the 3D scene) and the *3d.js modules it is made of, vendor/ (vendored three.js),
                      assets/textures/ (floor textures, CC0), assets/audio/ (impact sounds, CC0)
 test/                world.js (layout, paths), smoke.js (end-to-end, RAM), shared.js (real Redis, two instances)
 vercel.json          static directory and maxDuration
@@ -52,19 +52,31 @@ There is no repository pre-commit hook or CI workflow that automatically runs ev
 
 ## Rendering and library updates
 
-The 3D art uses licensed textures and code-built geometry:
+The 3D art is code-built geometry plus four licensed floor photographs. Decision and measurements: [ADR 0013](adr/0013-office-art-pipeline.md).
 
-- **Textures** (ambientCG, CC0, `public/assets/textures/`, licence note in `License.txt`): wood, carpet, tile and diamond-plate floors, colour and normal maps at 512 px (about 0.7 MB), tinted in `FLOOR_FILES` in `scene3d.js`. If a file is missing the old canvas-drawn floor is used.
-- **Characters are built in code** (`makePlayer` in `scene3d.js`): round "chibi" bodies made of spheres and capsules, four hairstyles, a role hat, and the boss in a navy suit with silver hair. They are animated by code (breathing, bobbing, leaning, squash and stretch, the hammer swing), with no model files.
-- **Everything else is built in code** (`public/scene3d.js`) from rounded boxes, ellipsoids, capsules and cylinders: furniture, characters, glass walls, the debris and the effects. There are no model files, so nothing to license and nothing to download. `box()` rounds the edges, `sbox()` keeps them sharp (walls).
-- **Wrecks** (`buildWreck` in `scene3d.js`) are built from the object's own parts when its model is first needed: free-standing things topple (wall-side ones forward), desks and tables collapse onto their legs, boxy machines are crushed, porcelain and sofas shatter, lamps and coat racks snap at the pole. Screens go dark and monitors/TVs crack; a few parts and chips lie around. Each type has `WRECK_VARIANTS` variants and the object ID picks one, so every client (also a late joiner) sees the same wreck. Non-desk-top wrecks get a canvas-drawn floor mark (scorch for electronics, water, soil or dust). A screen or laptop on a desk or table that collapses falls onto the wreck's top, and stands again when the desk is replaced.
-- **Uneven light without extra lights** (`buildFloorLight`, `buildContactShadows`): three merged, depth-write-free floor layers, one draw call each: darker strips at the foot of every wall, soft contact shadows under furniture (built once the objects arrive) and additive pools under the ceiling panels, tinted per room name (`ROOM_LIGHT`; corridors get dimmer ones). The renderer receives the room rectangles as the fourth `build()` argument. Their heights and render order are fixed in `FLOOR_LAYER`, above the rugs (1.8) and apart from the wreck marks (2.0–2.24), so no two layers share a height.
-- **Soft transparent textures are computed, not drawn on a canvas** (`makeAlphaTexture`, `paintMarks`). WebKit (Safari, and Edge or Chrome on iPhone and iPad) dithers canvas gradients; where alpha is nearly zero the upload's un-premultiply turns that noise into coloured specks across the floor. The floor pools, wall feet, contact shadows, wreck marks and window sunlight are built pixel by pixel as `DataTexture`s. Desktop Chromium does not dither, so test new soft overlays on an iPhone or iPad.
-- **Shadows and materials for Safari** (`fitShadowBox`, `NO_SHADOW_ON_TOUCH`): the sun's shadow box is fitted every frame to the ground the camera sees (in light space, with a margin, snapped to 40 units), not a square sized from the camera distance; on touch screens screens, laptops and bins cast no real-time shadow; untouched objects share `bodyMat` and get a private copy only while damaged, flashing or electrified. Idle furniture is drawn from per-model, per-cell `InstancedMesh` batches and leaves the scene graph (`buildBatches`, `setBatched`); an object returns to its own meshes while anything animates it, so new per-object effects must keep it out of its batch (extend the `idle` test in `update`). Measurements and reasons: [Performance](PERFORMANCE.md#high-mode-on-ipad-and-iphone-november-2026).
+| Module in `public/` | What it holds |
+| --- | --- |
+| `geometry3d.js` | Shape helpers (`box`, `sbox`, `pillow`, `turned`, `merge`…), baked shading, and the one lit material everything shares (`makeBodyMaterial`) |
+| `screens3d.js` | The atlas of screen pictures, the posters and signs, the skyline behind the windows |
+| `furniture3d.js` | All 22 object types: whole, battered, wrecked, and the chunks that fly off |
+| `office3d.js` | Floors, walls, glass, windows, doors, and each room's colours (`STYLE`) |
+| `characters3d.js` | Players, VKL, TML, DMM, Prof. K, and what they hold |
+| `scene3d.js` | Camera, lights, batches, animation, effects, picking, quality |
 
-Three.js is vendored in `public/vendor/` (MIT, licence included), not loaded from a CDN. To upgrade: `npm install three@<version> --save-dev`, then copy `three.module.min.js` (from `build`) plus `BufferGeometryUtils.js` (from `examples/jsm/utils`) into `public/vendor/`, and `RoundedBoxGeometry.js` and `RoomEnvironment.js` (from `examples/jsm/geometries` and `examples/jsm/environments`) into `public/vendor/jsm/` under the same folder names.
+- **One vertex format, one material.** Vertex colour carries the paint and its alpha carries the gloss, so a whole desk with everything on it is one draw. `material.clone()` loses the shader patch: call `makeBodyMaterial()` again instead.
+- **Textures** (ambientCG, CC0, `public/assets/textures/`, licence note in `License.txt`): wood, carpet, tile and diamond-plate colour maps at 512 px (about 0.36 MB), tinted in `FLOOR_FILES` in `office3d.js`. A missing file falls back to plain colour.
+- **Floor light is baked once** (`bakeFloor`): wall and furniture contact shade, window light and the room's tint go into one small texture read by the floor shader. No overlay layers, so nothing can flicker against a rug.
+- **Characters** (`makeCharacter`) are one skinned mesh with 15 bones each. Skin, hair, clothes and glasses follow from the player ID, so everyone sees the same colleague. `updatePlayer` animates them in code. The left side is +x; knees bend with a positive `shin.rotation.x`. VKL's brace is on his right leg and his cane in his left hand. Geometries marked `userData.shared` (hammer, cup, stun gun, cane) are never disposed with a player.
+- **Damage** has three looks: whole, `battered()` from 40% damage (cracks, crashed screens), and `wreck(variant)`. The object ID picks one of `WRECK_VARIANTS`, so every client, also a late joiner, sees the same wreck. A screen on a desk that collapses falls with it. All three are built the first time they are needed.
+- **Impacts**: `fx.hit` kicks the object away from the blow and shows the star, `fx.smash` adds splinters, glass or paper by type, `fxRepair` marks a replacement. The hammer lands 83 ms after the press. With `prefers-reduced-motion` the camera does not shake.
+- **Screen pictures** travel as an instance colour that shifts the atlas lookup (`cellOffset`), so batched monitors can still show different things.
+- **See-through furniture** (`updateVeil`): a tall object between the camera and your own character turns translucent.
+- **Soft transparent textures are computed, not drawn on a canvas** (`makeAlphaTexture`, `paintMarks`). WebKit (Safari, and Edge or Chrome on iPhone and iPad) dithers canvas gradients; where alpha is nearly zero the upload's un-premultiply turns that noise into coloured specks across the floor. The blob shadows and wreck marks are built pixel by pixel as `DataTexture`s. Desktop Chromium does not dither, so test new soft overlays on an iPhone or iPad.
+- **Shadows and materials for Safari** (`fitShadowBox`, `NO_SHADOW_ON_TOUCH`): the sun's shadow box is fitted every frame to the ground the camera sees (in light space, with a margin, snapped to 40 units), not a square sized from the camera distance; on touch screens screens, laptops and bins cast no real-time shadow; untouched objects share `bodyMat` and get a private copy only while flashing or electrified. Idle furniture is drawn from per-model, per-cell `InstancedMesh` batches and leaves the scene graph (`buildBatches`, `setBatched`); an object returns to its own meshes while anything animates it, so new per-object effects must keep it out of its batch (extend the `idle` test and the early return in `updateObject`). Measurements and reasons: [Performance](PERFORMANCE.md#high-mode-on-ipad-and-iphone-november-2026).
 
-A browser with WebGL is required. Weak phones may stutter; touch screens default to safe mode with native resolution and ground/blob shadows, without a real-time shadow pass. A saved high-mode preference still applies.
+Three.js is vendored in `public/vendor/` (MIT, licence included), not loaded from a CDN. To upgrade: `npm install three@<version> --save-dev`, then copy `three.module.min.js` (from `build`) plus `BufferGeometryUtils.js` (from `examples/jsm/utils`) into `public/vendor/`, and `RoomEnvironment.js` (from `examples/jsm/environments`) into `public/vendor/jsm/environments/`.
+
+A browser with WebGL is required. Weak phones may stutter; touch screens default to safe mode: up to 1.5 pixels per CSS pixel, baked floor light and blob shadows, without a real-time shadow pass. A saved high-mode preference still applies.
 
 ## Changing the map and graphics
 

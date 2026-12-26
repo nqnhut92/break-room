@@ -85,7 +85,7 @@ Dọn nén (compaction): khi dọn dẹp, mỗi phòng còn chạy một lượt
 | Test hợp đồng cho cả hai store | `test/shared.js` |
 | Luật boss, mini-boss và Prof. K | `lib/boss.js`, `lib/miniboss.js`, `lib/profk.js` |
 | Bố cục đồ đạc và hướng quay (`rot`: 0 nam, PI/2 đông, PI bắc, -PI/2 tây) | `lib/world.js` |
-| Cảnh 3D, ánh sáng và nút ✨ đổi đồ họa (cao / an toàn, vẽ thẳng, không có hậu kỳ) | `public/scene3d.js` |
+| Cảnh 3D, ánh sáng và nút ✨ đổi đồ họa (cao / an toàn, vẽ thẳng, không có hậu kỳ) | `public/scene3d.js`, cùng `geometry3d.js`, `furniture3d.js`, `office3d.js`, `screens3d.js`, `characters3d.js` |
 
 ## Ranh giới kiểm tra và token
 
