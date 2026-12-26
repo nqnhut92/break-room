@@ -25,7 +25,7 @@ async function open(browser, port, device, { standalone = false, displayMode = '
   const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/scene3d.js', route => route.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},zoomStep(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
+  await page.route('**/scene3d.js*', route => route.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},zoomStep(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
   await page.addInitScript(({ standalone, displayMode, ipadOs }) => {
     if (ipadOs) {
       Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' });

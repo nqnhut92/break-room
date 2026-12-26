@@ -15,12 +15,12 @@ async function main() {
     browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH || undefined, headless:true });
     const page = await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
     const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/game.js', route=>{
+    await page.route('**/game.js*', route=>{
       const source=fs.readFileSync(path.join(__dirname,'../public/game.js'),'utf8');
       const marker='  requestAnimationFrame(frame);\n})();';assert.ok(source.includes(marker));
       return route.fulfill({contentType:'application/javascript',body:source.replace(marker,'  window.joystickCheck={S};\n'+marker)});
     });
-    await page.route('**/scene3d.js',route=>route.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},zoomStep(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
+    await page.route('**/scene3d.js*',route=>route.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},zoomStep(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
     await page.addInitScript(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(new Error('unsupported'));if(screen.orientation)screen.orientation.lock=()=>Promise.reject(new Error('unsupported'));});
     await page.goto(`http://localhost:${port}/?room=br-1`);
     await page.fill('#nameInput','Joystick check');await page.click('#joinBtn');

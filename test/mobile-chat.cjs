@@ -19,7 +19,7 @@ async function main() {
       document.addEventListener('DOMContentLoaded',()=>{const o=document.getElementById('overlay');new MutationObserver((_,obs)=>{if(!o.classList.contains('gone'))return;obs.disconnect();
         queueMicrotask(()=>{const r=document.getElementById('chatDock').getBoundingClientRect();window.dockAtJoin=[r.left,r.width];});}).observe(o,{attributes:true,attributeFilter:['class']});});
     });
-    if(!real)await page.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
+    if(!real)await page.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
     await page.goto(`http://127.0.0.1:${port}/?room=br-1`);
     await page.evaluate(()=>{for(const[k,v]of Object.entries({left:59,right:59,bottom:21}))document.documentElement.style.setProperty('--safe-'+k,v+'px')});
     await page.fill('#nameInput','Nick');await page.click('#joinBtn');

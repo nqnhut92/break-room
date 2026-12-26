@@ -30,7 +30,7 @@ async function main() {
         window.WebSocket = class extends Original { constructor(...args) { super(...args); window.officeTestSocket = this; this.addEventListener('message', ev => { const m = JSON.parse(ev.data); if (m.t === 'serverShock') window.officeTestShock = m; if (m.t === 'hp') window.officeTestHp = m; if (m.t === 'welcome') window.officeTestWelcome = m; }); } };
       });
       // Observe real pooled electric FX without adding any product-facing diagnostic API.
-      await page.route('**/scene3d.js', async route => {
+      await page.route('**/scene3d.js*', async route => {
         const fs = require('fs'), source = fs.readFileSync(require('path').join(__dirname, '../public/scene3d.js'), 'utf8');
         await route.fulfill({ contentType: 'application/javascript', body: source.replace('function fxElectric(x, z, tx, tz, y = 65) {', 'function fxElectric(x, z, tx, tz, y = 65) { window.officeTestArcs = (window.officeTestArcs || 0) + 1;') });
       });

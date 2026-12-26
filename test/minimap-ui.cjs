@@ -12,8 +12,8 @@ async function main() {
     const errors = [];
     const prepare = async page => {
     page.on('pageerror', e => errors.push(e.message));
-    await page.route('**/scene3d.js', r => r.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
-    await page.route('**/game.js', r => {
+    await page.route('**/scene3d.js*', r => r.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
+    await page.route('**/game.js*', r => {
       const source=require('fs').readFileSync(require('path').join(__dirname,'../public/game.js'),'utf8');
       return r.fulfill({contentType:'application/javascript',body:source.replace('  // On narrow screens', '  window.mapProbe={S,mm,mmDraw,mmFull,bossHit,bossBack};\n  // On narrow screens')});
     });

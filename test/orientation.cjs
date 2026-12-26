@@ -17,7 +17,7 @@ async function main() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     let blockGame = true;
-    await page.route('**/game.js', route => {
+    await page.route('**/game.js*', route => {
       let source = '';
       if (!blockGame) {
         source = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
@@ -27,7 +27,7 @@ async function main() {
       }
       return route.fulfill({ contentType: 'application/javascript', body: source });
     });
-    await page.route('**/scene3d.js', route => route.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {
+    await page.route('**/scene3d.js*', route => route.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {
       resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {atMin:false,atMax:false}},fx:new Proxy({},{get:()=>()=>{}})
     }};` }));
     await page.addInitScript(() => {
@@ -78,7 +78,7 @@ async function main() {
     assert.ok(button && button.y >= 0 && button.y + button.height <= 390);
     console.log('ok - native landscape restores the join form and visible primary action');
     const desktop = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: false });
-    await desktop.route('**/game.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+    await desktop.route('**/game.js*', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await desktop.goto(`http://localhost:${port}/`);
     assert.equal(await desktop.locator('#rotateOverlay').isVisible(), false);
     console.log('ok - narrow desktop windows do not show the mobile rotate prompt');

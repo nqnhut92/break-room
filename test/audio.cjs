@@ -9,8 +9,8 @@ async function main(){
     browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
     const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const samples=[];page.on('request',r=>{if(r.url().includes('/assets/audio/'))samples.push(r.url())});
-    await page.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
-    await page.route('**/game.js',async r=>{
+    await page.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(){},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
+    await page.route('**/game.js*',async r=>{
       const response=await r.fetch();
       await r.fulfill({response,body:(await response.text()).replace('  // -------------------------------------------------------------- effects','  window.audioProbe={audio,S,bossWind};\n  // -------------------------------------------------------------- effects')});
     });

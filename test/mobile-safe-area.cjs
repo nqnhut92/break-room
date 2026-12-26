@@ -10,7 +10,7 @@ async function main() {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true });
     const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.route('**/scene3d.js', r => r.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
+    await page.route('**/scene3d.js*', r => r.fulfill({ contentType: 'application/javascript', body: `export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}` }));
     await page.goto(`http://127.0.0.1:${port}/?room=br-1`);
     assert.equal(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').count(),0,
       'Home Screen app uses the system status bar instead of forcing deprecated translucency');
@@ -84,7 +84,7 @@ async function main() {
     // Home Screen launch: both CSS and innerHeight start short, then only innerHeight
     // recovers. No resize/rotation event is sent; startup rechecks must fill the gap.
     await page.setViewportSize({width:1210,height:834});
-    await page.route('**/style.css', async route => {
+    await page.route('**/style.css*', async route => {
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text())+'\n#app { height: calc(100dvh - 24px); }'});
     });
@@ -105,8 +105,8 @@ async function main() {
       userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1'});
     phone.on('pageerror',e=>errors.push(e.message));
     await phone.addInitScript(()=>Object.defineProperty(Navigator.prototype,'standalone',{configurable:true,get:()=>true}));
-    await phone.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
-    await phone.route('**/style.css',async route=>{
+    await phone.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
+    await phone.route('**/style.css*',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text())+'\n:root { --safe-top: 100px; --safe-left: 59px; --safe-right: 59px; --safe-bottom: 21px; }'});
     });
@@ -142,7 +142,7 @@ async function main() {
     // dimensions and legacy root/vh sizing must not push controls below that viewport.
     const cropped=await browser.newPage({viewport:{width:1210,height:810},screen:{width:1210,height:834},isMobile:true,hasTouch:true});
     cropped.on('pageerror',e=>errors.push(e.message));
-    await cropped.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
+    await cropped.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
     await cropped.goto(`http://127.0.0.1:${port}/?room=br-1`);
     await cropped.addStyleTag({content:'html, body { height: 834px; }'});
     await cropped.evaluate(()=>document.documentElement.style.setProperty('--safe-bottom','20px'));
@@ -165,7 +165,7 @@ async function main() {
     const ipad=await browser.newPage({viewport:{width:1210,height:802},screen:{width:834,height:1210},isMobile:true,hasTouch:true,userAgent:iPadUA});
     ipad.on('pageerror',e=>errors.push(e.message));
     await ipad.addInitScript(()=>Object.defineProperty(Navigator.prototype,'standalone',{configurable:true,get:()=>true}));
-    await ipad.route('**/scene3d.js',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
+    await ipad.route('**/scene3d.js*',r=>r.fulfill({contentType:'application/javascript',body:`export function createScene3D(){return {resize(w,h){window.safeRendererSize={w,h}},setQuality(){},update(){},build(){},zoom(){},cameraTo(){},zoomLimits(){return {}},fx:new Proxy({},{get:()=>()=>{}})}}`}));
     await ipad.goto(`http://127.0.0.1:${port}/?room=br-1`);
     // Model the measured 100lvh that includes the status bar.
     await ipad.addStyleTag({content:'html, body { min-height: 834px; }'});
